@@ -71,22 +71,24 @@ def main():
     PRIVATE.mkdir(exist_ok=True)
     print('Use the primary display. Keep the game window position and size fixed.', flush=True)
     if args.setup:
-        print('Sign in manually and show a street scene before proceeding. Setup only reads pointer positions and captures pixels; it does not click.', flush=True)
-        print('After pressing Enter: hover at the scene’s top-left for five seconds; at the beep move to its bottom-right for five more seconds. Keep Search in front.', flush=True)
-        input('Press Enter when ready to mark the capture rectangle: ')
-        countdown('Switch to the game and HOVER at the TOP-LEFT corner of the street scene. Do not click.')
-        left, top = gui.position()
-        countdown('Now HOVER at the BOTTOM-RIGHT corner of the street scene. Exclude the minimap, scores, and account controls.')
-        right, bottom = gui.position()
-        if right-left < 100 or bottom-top < 100:
-            raise ValueError('Scene rectangle is too small or reversed. Repeat setup.')
-        probe = gui.screenshot()
-        config = {'logical_display':list(gui.size()), 'pixel_display':list(probe.size),
-                  'scene':{'x':left,'y':top,'width':right-left,'height':bottom-top}}
-        probe.close()
-        # Validate dimensions and capture before replacing a working calibration.
-        scene = capture(gui, config)
-        scene.save(PRIVATE / 'desktop-preview.png'); scene.close()
+        print('Sign in manually and show a street scene before proceeding. Setup captures pixels only; it does not click.', flush=True)
+        print('After the countdown, select the scene visually on a frozen screenshot. No timed corner hovering is needed.', flush=True)
+        input('Press Enter when the game window is ready: ')
+        countdown('Switch to the visible game window. A single screenshot will be captured in five seconds.')
+        from capture_picker import choose_region
+        screen = gui.screenshot()
+        try:
+            logical = list(gui.size())
+            region = choose_region(screen,logical)
+            config = {'logical_display':logical, 'pixel_display':list(screen.size),'scene':region}
+            # Save the selected region from the frozen image, not the new picker window.
+            scene = screen.crop(pixel_box(region,logical,screen.size)).convert('RGB')
+            if max(ImageStat.Stat(scene).stddev) < 1:
+                scene.close()
+                raise RuntimeError('Selected capture is blank. Check Screen Recording permission and the game window.')
+            scene.save(PRIVATE / 'desktop-preview.png'); scene.close()
+        finally:
+            screen.close()
         CONFIG.write_text(json.dumps(config, indent=2))
         print(f'Saved scene-only preview: {PRIVATE / "desktop-preview.png"}', flush=True)
         print('Check that preview before prediction. No mouse or keyboard actions were sent.')
@@ -118,3 +120,5 @@ if __name__ == '__main__':
         main()
     except KeyboardInterrupt:
         print('\nCapture cancelled.')
+    except (ValueError, RuntimeError) as error:
+        print(f'Capture setup: {error}')

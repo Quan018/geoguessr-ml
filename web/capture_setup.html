@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Select street scene · GeoGuessr ML</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101713;
+        color: #eef2e9;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1240px;
+        margin: 24px auto;
+        padding: 0 24px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 8px;
+      }
+      p {
+        color: #b5c0b2;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid #50604f;
+        cursor: crosshair;
+        touch-action: none;
+      }
+      nav {
+        position: sticky;
+        bottom: 0;
+        padding: 16px 0;
+        background: #101713;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      button {
+        padding: 12px 18px;
+        border-radius: 8px;
+        border: 1px solid #50604f;
+        background: #19211c;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+      }
+      #save {
+        background: #d8ef8c;
+        color: #192210;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #status {
+        font-size: 13px;
+      }
+      small {
+        color: #a7b2a5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Select the street scene</h1>
+      <p>
+        Drag a rectangle on this frozen screenshot. Exclude the browser toolbar,
+        minimap, scores, and account controls. Either drag direction works.
+      </p>
+      <canvas
+        id="scene"
+        aria-label="Frozen screenshot; drag to select street scene"
+      ></canvas>
+      <nav>
+        <button id="save" disabled>Save capture area</button
+        ><button id="cancel">Cancel</button
+        ><span id="status" role="status">Loading screenshot…</span>
+      </nav>
+      <small
+        >This temporary picker is served on this computer only. Only the
+        selected street scene is saved; the full screenshot is not written to
+        disk.</small
+      >
+    </main>
+    <script>
+      const canvas = document.getElementById("scene"),
+        context = canvas.getContext("2d"),
+        save = document.getElementById("save"),
+        cancel = document.getElementById("cancel"),
+        status = document.getElementById("status"),
+        image = new Image();
+      let start = null,
+        selection = null;
+      function point(event) {
+        const r = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(
+            0,
+            Math.min(
+              canvas.width,
+              ((event.clientX - r.left) * canvas.width) / r.width,
+            ),
+          ),
+          y: Math.max(
+            0,
+            Math.min(
+              canvas.height,
+              ((event.clientY - r.top) * canvas.height) / r.height,
+            ),
+          ),
+        };
+      }
+      function draw() {
+        context.drawImage(image, 0, 0);
+        if (!selection) return;
+        const r = selection;
+        context.fillStyle = "rgba(0,0,0,.45)";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(
+          image,
+          r.x,
+          r.y,
+          r.width,
+          r.height,
+          r.x,
+          r.y,
+          r.width,
+          r.height,
+        );
+        context.strokeStyle = "#d8ef8c";
+        context.lineWidth = Math.max(2, canvas.width / 500);
+        context.strokeRect(r.x, r.y, r.width, r.height);
+      }
+      image.onload = () => {
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        draw();
+        status.textContent = "Drag over the street scene.";
+      };
+      image.onerror = () => {
+        status.textContent = "Could not load capture. Check the terminal.";
+      };
+      image.src = "screen.png";
+      canvas.onpointerdown = (event) => {
+        start = point(event);
+        canvas.setPointerCapture(event.pointerId);
+        save.disabled = true;
+      };
+      canvas.onpointermove = (event) => {
+        if (!start) return;
+        const end = point(event);
+        selection = {
+          x: Math.min(start.x, end.x),
+          y: Math.min(start.y, end.y),
+          width: Math.abs(end.x - start.x),
+          height: Math.abs(end.y - start.y),
+        };
+        draw();
+      };
+      canvas.onpointerup = (event) => {
+        if (!start) return;
+        const end = point(event);
+        selection = {
+          x: Math.min(start.x, end.x),
+          y: Math.min(start.y, end.y),
+          width: Math.abs(end.x - start.x),
+          height: Math.abs(end.y - start.y),
+        };
+        start = null;
+        draw();
+        save.disabled = selection.width < 1 || selection.height < 1;
+        status.textContent =
+          Math.round(selection.width) +
+          " × " +
+          Math.round(selection.height) +
+          " image pixels selected";
+      };
+      async function send(value) {
+        save.disabled = true;
+        cancel.disabled = true;
+        try {
+          const response = await fetch("selection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(value),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error);
+          status.textContent = value.cancel
+            ? "Cancelled. This page can be closed."
+            : "Capture area saved. Return to Rex; this page can be closed.";
+        } catch (error) {
+          status.textContent = error.message;
+          save.disabled = !selection;
+          cancel.disabled = false;
+        }
+      }
+      save.onclick = () => send(selection);
+      cancel.onclick = () => send({ cancel: true });
+    </script>
+  </body>
+</html>

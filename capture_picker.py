@@ -1,0 +1,85 @@
+"""Local-only rectangle picker for a frozen screenshot; never serves it externally."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
+import json
+import math
+from pathlib import Path
+import secrets
+import threading
+import webbrowser
+
+ROOT = Path(__file__).resolve().parent
+
+
+def logical_region(selection, logical_size, pixel_size):
+    """Validate screenshot-pixel selection and convert to logical display coordinates."""
+    if not isinstance(selection, dict):
+        raise ValueError('Draw a rectangle on the image first.')
+    try:
+        x, y, width, height = [float(selection[k]) for k in ('x','y','width','height')]
+    except (KeyError, TypeError, ValueError):
+        raise ValueError('Invalid rectangle.') from None
+    pw, ph = pixel_size; lw, lh = logical_size
+    if not all(math.isfinite(v) for v in (x,y,width,height)) or x < 0 or y < 0 or width <= 0 or height <= 0 or x+width > pw+.01 or y+height > ph+.01:
+        raise ValueError('Keep the rectangle inside the screenshot.')
+    region = {'x':x*lw/pw, 'y':y*lh/ph, 'width':width*lw/pw, 'height':height*lh/ph}
+    if region['width'] < 100 or region['height'] < 100:
+        raise ValueError('Select a street scene at least 100 by 100 display points.')
+    return region
+
+
+def choose_region(image, logical_size):
+    buffer = io.BytesIO(); image.save(buffer, format='PNG'); png = buffer.getvalue()
+    prefix = '/' + secrets.token_urlsafe(24) + '/'
+    outcome = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, status, payload, content_type):
+            self.send_response(status)
+            self.send_header('Content-Type',content_type)
+            self.send_header('Content-Length',str(len(payload)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Referrer-Policy','no-referrer')
+            self.end_headers(); self.wfile.write(payload)
+
+        def do_GET(self):
+            if self.path == prefix:
+                self.reply(200,(ROOT/'web'/'capture_setup.html').read_bytes(),'text/html; charset=utf-8')
+            elif self.path == prefix+'screen.png':
+                self.reply(200,png,'image/png')
+            else:
+                self.reply(404,b'Not found','text/plain')
+
+        def do_POST(self):
+            if self.path != prefix+'selection':
+                self.reply(404,b'Not found','text/plain'); return
+            try:
+                length = int(self.headers.get('Content-Length','0'))
+                if not 0 < length <= 4096:
+                    raise ValueError('Invalid selection length.')
+                selection = json.loads(self.rfile.read(length))
+                if isinstance(selection, dict) and selection.get('cancel') is True:
+                    outcome['cancelled'] = True
+                else:
+                    outcome['region'] = logical_region(selection,logical_size,image.size)
+                self.reply(200,b'{"ok":true}','application/json')
+                threading.Thread(target=server.shutdown,daemon=True).start()
+            except (ValueError, TypeError) as error:
+                self.reply(400,json.dumps({'error':str(error)}).encode(),'application/json')
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    address = f'http://127.0.0.1:{server.server_port}{prefix}'
+    print('A local capture picker is opening. Drag over the street scene, then select Save capture area.',flush=True)
+    print(f'If the page does not open automatically: {address}',flush=True)
+    try:
+        webbrowser.open(address)
+        server.serve_forever()
+    finally:
+        server.server_close()
+    if outcome.get('cancelled') or 'region' not in outcome:
+        raise RuntimeError('Capture selection cancelled. Previous calibration was preserved.')
+    return outcome['region']
