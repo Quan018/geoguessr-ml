@@ -4,6 +4,10 @@ The AI joins one group-game seat in a dedicated browser on the model laptop. A v
 
 ## Status
 
+**Observed login blocker:** a manual login attempt in the dedicated Playwright browser failed at the site's human-verification widget. Cloudflare documents that production challenges do not support browser-automation frameworks. The current adapter is therefore not ready for an authenticated GeoGuessr demo. Do not repeatedly retry verification, add stealth flags, or copy challenge/session tokens. First confirm that ordinary manual login works in a supported, normally launched browser. The group-game integration needs an authorized, workable access path before its capture/map-placement rehearsal can proceed.
+
+References: [Cloudflare browser support](https://developers.cloudflare.com/cloudflare-challenges/reference/supported-browsers/) and [Turnstile testing guidance](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+
 The polished inference interface and multi-view API are implemented. The dedicated-browser adapter, visible map calibration, round guards, and local prediction-before-submission logs are implemented but **have not been verified end to end against a live GeoGuessr group game**. This is the next integration milestone; it must succeed in rehearsal before demo day.
 
 Default browser choice is separate from the AI's browser backend. Search can remain the user's default browser. The AI opens a managed Playwright browser. The driver offers Chromium, Firefox, and WebKit, but support for live game controls must be tested individually. Do not claim full browser compatibility from the existence of a command-line option.

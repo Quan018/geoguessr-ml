@@ -204,6 +204,7 @@ async def main():
         try:
             await page.goto(URL)
             if args.setup:
+                print('If human verification fails in this managed browser, stop setup. Production challenges may reject automation browsers; do not loop verification attempts. Confirm manual login in a normally launched browser first.', flush=True)
                 await setup(page, config_path)
                 await asyncio.to_thread(input, 'Setup finished. Press Enter to close the dedicated browser: ')
             else:

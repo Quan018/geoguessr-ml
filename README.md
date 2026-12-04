@@ -36,6 +36,8 @@ Multiple-view inference averages logits across actual camera views before softma
 
 ## Private group-game player — experimental
 
+The dedicated browser currently encounters a human-verification failure during manual login. Authenticated GeoGuessr gameplay is blocked pending a supported access path; the adapter is not demo-ready. See the observed blocker in [DEMO_DAY.md](DEMO_DAY.md). The local prediction interface is independent of this login issue.
+
 See [DEMO_DAY.md](DEMO_DAY.md) for setup and current limitations. The player opens its own visible browser window, so the participant's default browser does not need to change. Chromium, Firefox, and WebKit are selectable automation backends; live GeoGuessr compatibility is not yet verified for all three.
 
 The player captures pixels, optionally rotates the camera, calls the local model, and uses calibrated visible map clicks. It does not query hidden game coordinates, page application state, or answer APIs. Map pins currently use a coarse training-location anchor for the predicted country, **not a learned coordinate prediction**. Large within-country distance errors are expected.
