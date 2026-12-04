@@ -1,0 +1,17 @@
+{
+  "version": "v0.1.0-demo",
+  "assets": [
+    {
+      "url": "https://github.com/Quan018/geoguessr-ml/releases/download/v0.1.0-demo/country_classifier.pt",
+      "destination": "artifacts/clip_small_updates_lr1e6_w1/country_classifier.pt",
+      "sha256": "d9b10c2e601115f7ef6853a083c4583650ccc7f355f5dda90f9853cf2c2f5f6f",
+      "size_bytes": 30141365
+    },
+    {
+      "url": "https://github.com/Quan018/geoguessr-ml/releases/download/v0.1.0-demo/country_anchors.json",
+      "destination": "artifacts/country_anchors.json",
+      "sha256": "5ec3d0ef597bdc4e9ccca1557126cdced6a71767b37783fabff4b6aeb7f950c0",
+      "size_bytes": 15179
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Optional automation dependencies. Install in the existing ML virtual environment.
+playwright>=1.50,<2

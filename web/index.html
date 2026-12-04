@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GeoGuessr ML · Visual geolocation</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="/">G<span class="brand-dot">●</span>ML</a
+        ><span class="eyebrow">Michigan Hackers · Machine Learning</span
+        ><span id="connection" class="pill">Connecting</span>
+      </header>
+      <div class="hero">
+        <div class="eyebrow">Visual geolocation</div>
+        <h1>A street scene.<br />A world of possibilities.</h1>
+        <p class="intro">
+          Identify a country from street-level imagery. Compare a single scene
+          with views captured in different directions.
+        </p>
+      </div>
+      <div class="workspace">
+        <section class="card scene">
+          <div class="section-heading">
+            <h2>The scene</h2>
+            <span id="view-count" class="muted">Up to 4 views</span>
+          </div>
+          <label
+            class="dropzone"
+            id="dropzone"
+            for="files"
+            role="button"
+            tabindex="0"
+            ><span class="upload-symbol">＋</span
+            ><strong>Add street views</strong
+            ><span>Drop images here or choose files</span
+            ><small
+              >JPEG, PNG, WebP · Same location, different camera
+              directions</small
+            ></label
+          >
+          <input
+            id="files"
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+          />
+          <div id="previews" class="previews"></div>
+          <button id="predict" class="primary" disabled>
+            Identify country <span>↗</span>
+          </button>
+          <p id="status" class="muted" role="status" aria-live="polite">
+            Include the street scene; leave out maps and result panels.
+          </p>
+        </section>
+        <section class="card results">
+          <div class="section-heading">
+            <h2>Country predictions</h2>
+            <span id="mode" class="muted">Awaiting scene</span>
+          </div>
+          <div id="empty" class="empty">
+            <span>◎</span>
+            <p>A new perspective starts here.</p>
+            <small>Add a street view to see the model’s picks.</small>
+          </div>
+          <div id="guesses"></div>
+          <div id="view-results"></div>
+          <p id="score-note" class="muted" hidden>
+            Scores are relative model outputs across supported countries, not
+            calibrated confidence. Multiple views are experimental.
+          </p>
+        </section>
+      </div>
+      <section class="card model">
+        <div>
+          <div class="eyebrow">Selected model</div>
+          <h2 id="model-name">Loading model</h2>
+          <p class="muted">
+            Pretrained CLIP vision features with a country classifier and
+            partial fine-tuning.
+          </p>
+        </div>
+        <div class="stats">
+          <div>
+            <strong id="country-stat">—</strong
+            ><span>Countries / territories</span>
+          </div>
+          <div>
+            <strong id="first-stat">—</strong
+            ><span>Validation · first guess</span>
+          </div>
+          <div>
+            <strong id="three-stat">—</strong
+            ><span>Validation · top three</span>
+          </div>
+        </div>
+        <details>
+          <summary>Coverage and evaluation</summary>
+          <p class="muted">
+            Validation uses geographically separated source images and
+            single-view preprocessing. Live-game accuracy and multiple-view
+            performance have not been established. The model always selects a
+            supported country, including for unsupported locations. Country
+            classification does not provide a precise location.
+          </p>
+          <p id="countries" class="muted"></p>
+          <p id="version" class="muted"></p>
+        </details>
+      </section>
+      <footer>
+        An experimental visual geolocation project by Jerry Pan · Michigan
+        Hackers<br /><small
+          >Independent project; not affiliated with GeoGuessr.</small
+        >
+      </footer>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

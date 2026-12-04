@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+*.pt
+artifacts/**/data_splits.json
+data_splits.json
+.local-demo/
+.DS_Store
+.env
+.env.*
+*.log
+gallery.html
+# Personal learning notes retained locally; public documentation is README/DEMO_DAY.
+FINETUNING.md
+EXPERIMENTS_NEXT.md
+CROP_EXPERIMENT.md
+
+# Local training artifacts and provenance may contain machine-specific paths.
+artifacts/
