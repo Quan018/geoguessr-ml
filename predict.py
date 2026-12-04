@@ -76,9 +76,9 @@ class Predictor:
                     raise ValueError("Fine-tuned checkpoint is missing expected encoder parameters or has unexpected ones.")
                 self.encoder.load_state_dict(state, strict=False)
                 self.encoder.requires_grad_(False).eval()
-            self.encoder_name = {"clip": "CLIP", "expanded": "CLIP (expanded)",
-                                 "expanded200": "CLIP (200-location pass)",
-                                 "finetuned": "CLIP (fine-tuned, small updates)"}[encoder]
+            self.encoder_name = {"clip": "CLIP ViT-B/32 · Frozen", "expanded": "CLIP ViT-B/32 · Expanded baseline",
+                                 "expanded200": "CLIP ViT-B/32 · Frozen baseline",
+                                 "finetuned": "CLIP ViT-B/32 · Fine-tuned"}[encoder]
         else:
             if saved["encoder"] != "resnet18" or saved["encoder_weights"] != "IMAGENET1K_V1":
                 raise ValueError("This checkpoint does not match the ResNet18 encoder.")
