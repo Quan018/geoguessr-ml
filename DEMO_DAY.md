@@ -1,10 +1,47 @@
 # Private group-game demo
 
-The AI joins one group-game seat in a dedicated browser on the model laptop. A visitor joins another seat from a separate laptop. The model remains the source of the AI's country choice; an LLM is not asked to identify the scene.
+The AI joins one group-game seat on the model laptop. A visitor joins another seat from a separate laptop. The model remains the source of the AI's country choice; an LLM is not asked to identify the scene.
+
+## Existing-window controller: current rehearsal
+
+`desktop_play.py` operates an existing, manually signed-in browser on macOS. It does not launch an automated browser or handle login. OpenGuessr and GeoGuessr use separate calibration profiles. **Live automatic submission has not yet been verified on either site.** The synthetic controller checks pass, but are not a gameplay demonstration.
+
+Keep the game on the primary display at a fixed size. Expand the guessing map and set a world view containing New York and Sydney. Place a temporary pin to enable Guess, but do not submit it. Then run:
+
+```sh
+python desktop_play.py --site openguessr --setup
+```
+
+Press Enter in Rex, switch to the game during the countdown, and mark five areas on the frozen screenshot: street scene excluding the expanded map, world map, a small box centered on New York, a small box centered on Sydney, and the enabled Guess button. All five selections happen in one local picker; they do not click the game. Setup stores only selected control templates, not the full display image. The older capture-only calibration remains separate.
+
+Rehearse capture and map checks without placing a pin:
+
+```sh
+python desktop_play.py --site openguessr --preview
+```
+
+Then attempt one complete round:
+
+```sh
+python desktop_play.py --site openguessr --play
+```
+
+The model loads once, captures the selected scene, saves its prediction before any input, checks the map, places the predicted country anchor, checks the enabled Guess button, and clicks it. Without a calibrated result control it stops after that single submission attempt. Inspect the actual result; a click log is not proof of acceptance.
+
+After a successful rehearsal, calibrate the Next / Play again button while the result screen is visible:
+
+```sh
+python desktop_play.py --site openguessr --setup-result
+python desktop_play.py --site openguessr --play --rounds 5
+```
+
+Repeated play waits for the result control, clicks it, checks that the result screen disappeared and the map matches again, and rejects an identical completed scene. The foreground game title, display dimensions, map template, scene stability during inference, and submission control are checked. A changed title or layout stops input; these checks reduce mistakes but do not prove game state in every situation. Ctrl+C or moving the mouse to the primary display's upper-left corner stops the player. macOS may request Screen Recording and Accessibility permissions for the app hosting Python.
+
+Use `--site geoguessr` for a separate GeoGuessr rehearsal after OpenGuessr succeeds. The controller currently captures one view and uses approximate Web Mercator map calibration. It does not rotate the camera, parse scores, or estimate precise scene coordinates. Browser-independent input here means it uses desktop pixels and mouse input; this controller's foreground check currently requires macOS, and other operating systems are not supported by it yet.
 
 ## Status
 
-**Current next rehearsal:** normal manual login in Search succeeds. The next integration step is browser-independent, capture-only calibration with `python desktop_capture.py --setup`. This freezes one display screenshot, then opens a local-only visual rectangle picker, with display-scale conversion for Retina screens. The pointer no longer needs to be held at two timed corners. The temporary full-screen capture remains in memory; only the selected region is saved locally. It does not log in, send mouse/keyboard input, interact with human verification, or submit game guesses. macOS may require Screen Recording permission for the app running Python. Confirm the saved preview before running `python desktop_capture.py --predict`. Automated desktop controls and reliable round recognition remain future work, not implemented by this capture-only adapter.
+**Current next rehearsal:** normal manual login in Search succeeds. The existing-window controller above is ready for control calibration and a one-round rehearsal. The earlier `desktop_capture.py` remains available as a separate capture-only tool. It never places pins or submits guesses. Reliable live round transitions still require verification; neither desktop setup should be presented as a proven autonomous player yet.
 
 **Observed login blocker:** a manual login attempt in the dedicated Playwright browser failed at the site's human-verification widget. Cloudflare documents that production challenges do not support browser-automation frameworks. The current adapter is therefore not ready for an authenticated GeoGuessr demo. Do not repeatedly retry verification, add stealth flags, or copy challenge/session tokens. First confirm that ordinary manual login works in a supported, normally launched browser. The group-game integration needs an authorized, workable access path before its capture/map-placement rehearsal can proceed.
 

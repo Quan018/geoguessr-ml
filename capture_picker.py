@@ -11,7 +11,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 
-def logical_region(selection, logical_size, pixel_size):
+def logical_region(selection, logical_size, pixel_size, *, minimum=100):
     """Validate screenshot-pixel selection and convert to logical display coordinates."""
     if not isinstance(selection, dict):
         raise ValueError('Draw a rectangle on the image first.')
@@ -23,12 +23,12 @@ def logical_region(selection, logical_size, pixel_size):
     if not all(math.isfinite(v) for v in (x,y,width,height)) or x < 0 or y < 0 or width <= 0 or height <= 0 or x+width > pw+.01 or y+height > ph+.01:
         raise ValueError('Keep the rectangle inside the screenshot.')
     region = {'x':x*lw/pw, 'y':y*lh/ph, 'width':width*lw/pw, 'height':height*lh/ph}
-    if region['width'] < 100 or region['height'] < 100:
-        raise ValueError('Select a street scene at least 100 by 100 display points.')
+    if region['width'] < minimum or region['height'] < minimum:
+        raise ValueError(f'Select an area at least {minimum} by {minimum} display points.')
     return region
 
 
-def choose_region(image, logical_size):
+def choose_region(image, logical_size, *, title=None, minimum=100, steps=None):
     buffer = io.BytesIO(); image.save(buffer, format='PNG'); png = buffer.getvalue()
     prefix = '/' + secrets.token_urlsafe(24) + '/'
     outcome = {}
@@ -45,9 +45,17 @@ def choose_region(image, logical_size):
 
         def do_GET(self):
             if self.path == prefix:
-                self.reply(200,(ROOT/'web'/'capture_setup.html').read_bytes(),'text/html; charset=utf-8')
+                page = (ROOT/'web'/'capture_setup.html').read_text()
+                if title:
+                    import html
+                    page = page.replace('Select the street scene', html.escape(title))
+                    page = page.replace('Drag a rectangle on this frozen screenshot. Exclude the browser toolbar,\n        minimap, scores, and account controls. Either drag direction works.',
+                                        'Drag around the requested area on this frozen screenshot. Either drag direction works.')
+                self.reply(200,page.encode(),'text/html; charset=utf-8')
             elif self.path == prefix+'screen.png':
                 self.reply(200,png,'image/png')
+            elif self.path == prefix+'steps':
+                self.reply(200,json.dumps(steps or []).encode(),'application/json')
             else:
                 self.reply(404,b'Not found','text/plain')
 
@@ -62,7 +70,13 @@ def choose_region(image, logical_size):
                 if isinstance(selection, dict) and selection.get('cancel') is True:
                     outcome['cancelled'] = True
                 else:
-                    outcome['region'] = logical_region(selection,logical_size,image.size)
+                    # The existing validator enforces bounds; control buttons may be smaller than scenes.
+                    if steps:
+                        if not isinstance(selection,dict) or set(selection) != {s['key'] for s in steps}:
+                            raise ValueError('Complete each setup area.')
+                        outcome['region'] = {s['key']:logical_region(selection[s['key']],logical_size,image.size,minimum=s.get('minimum',10)) for s in steps}
+                    else:
+                        outcome['region'] = logical_region(selection,logical_size,image.size,minimum=minimum)
                 self.reply(200,b'{"ok":true}','application/json')
                 threading.Thread(target=server.shutdown,daemon=True).start()
             except (ValueError, TypeError) as error:
@@ -73,7 +87,8 @@ def choose_region(image, logical_size):
 
     server = ThreadingHTTPServer(('127.0.0.1',0),Handler)
     address = f'http://127.0.0.1:{server.server_port}{prefix}'
-    print('A local capture picker is opening. Drag over the street scene, then select Save capture area.',flush=True)
+    print(title or 'Select the street scene',flush=True)
+    print('A local picker is opening. Drag over the requested area, then select Save capture area.',flush=True)
     print(f'If the page does not open automatically: {address}',flush=True)
     try:
         webbrowser.open(address)

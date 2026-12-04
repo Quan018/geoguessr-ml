@@ -104,6 +104,14 @@
         image = new Image();
       let start = null,
         selection = null;
+      let steps = [], stepIndex = 0, areas = {};
+      const heading = document.querySelector('h1');
+      function showStep() {
+        if (!steps.length) return;
+        heading.textContent = `${stepIndex + 1}/${steps.length}: ${steps[stepIndex].label}`;
+        document.querySelector('main > p').textContent = 'Drag a rectangle around the requested area. These selections do not click the game.';
+        save.textContent = stepIndex === steps.length - 1 ? 'Save controls' : 'Next area';
+      }
       function point(event) {
         const r = canvas.getBoundingClientRect();
         return {
@@ -153,7 +161,9 @@
       image.onerror = () => {
         status.textContent = "Could not load capture. Check the terminal.";
       };
-      image.src = "screen.png";
+      fetch('steps').then(r => r.json()).then(value => {
+        steps = value; showStep(); image.src = 'screen.png';
+      }).catch(() => { status.textContent = 'Setup could not load. Return to the terminal.'; });
       canvas.onpointerdown = (event) => {
         start = point(event);
         canvas.setPointerCapture(event.pointerId);
@@ -208,7 +218,12 @@
           cancel.disabled = false;
         }
       }
-      save.onclick = () => send(selection);
+      save.onclick = () => {
+        if (!steps.length) return send(selection);
+        areas[steps[stepIndex].key] = selection;
+        if (stepIndex === steps.length - 1) return send(areas);
+        stepIndex++; selection = null; save.disabled = true; showStep(); draw();
+      };
       cancel.onclick = () => send({ cancel: true });
     </script>
   </body>
