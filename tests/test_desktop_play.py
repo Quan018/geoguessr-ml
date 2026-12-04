@@ -6,7 +6,7 @@ from unittest.mock import patch, Mock
 from types import SimpleNamespace
 
 from PIL import Image
-from desktop_play import DesktopPlayer, crop, foreground_game, wait_for_game
+from desktop_play import DesktopPlayer, crop, foreground_game, wait_for_game, activate_game
 from game_geometry import mercator
 
 
@@ -101,6 +101,24 @@ class DesktopPlayTests(unittest.TestCase):
 
 
 class FocusedWindowTests(unittest.TestCase):
+    def test_browser_activation_requires_matching_focused_game(self):
+        for title, allowed in [('OpenGuessr - Free GeoGuessr Alternative',True),('Unrelated tab',False)]:
+            app = Mock()
+            running = SimpleNamespace(runningApplicationsWithBundleIdentifier_=lambda _: [app])
+            ax = SimpleNamespace(AXUIElementCreateApplication=lambda _:object(),
+                                 AXUIElementCopyAttributeValue=Mock(side_effect=[(0,object()),(0,title)]),
+                                 AXUIElementPerformAction=Mock())
+            with patch.dict('sys.modules', {'AppKit':SimpleNamespace(NSRunningApplication=running,NSApplicationActivateIgnoringOtherApps=2),
+                                           'ApplicationServices':ax}):
+                if allowed:
+                    activate_game('openguessr','test.browser')
+                    app.activateWithOptions_.assert_called_once_with(2)
+                else:
+                    with self.assertRaisesRegex(RuntimeError,'focused tab'):
+                        activate_game('openguessr','test.browser')
+                    app.activateWithOptions_.assert_not_called()
+                    ax.AXUIElementPerformAction.assert_not_called()
+
     def test_focused_title_overrides_stale_windowserver_title(self):
         for title, expected in [('OpenGuessr - Free GeoGuessr Alternative', True),
                                 ('An unrelated browser tab', False)]:

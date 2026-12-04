@@ -12,6 +12,14 @@ Keep the game on the primary display at a fixed size. Expand the guessing map an
 python desktop_play.py --site openguessr --setup
 ```
 
+For Search on macOS, setup can activate the existing game window automatically:
+
+```sh
+python desktop_play.py --site openguessr --browser-app com.officecommun.search --setup
+```
+
+The browser must already have OpenGuessr as its focused tab. Activation refuses an unrelated focused tab. The bundle ID is saved with the calibration and reused on later runs; other browsers can supply their own bundle IDs. This avoids a visible game sitting behind ChatGPT or Rex while the foreground guard waits. To diagnose focus without screenshots or clicks, use `--diagnose`; it prints only the foreground app name, accessibility error codes, and whether the game title matches, never the unrelated window title.
+
 Press Enter in Rex, then switch to the game. Setup waits up to 30 seconds for its focused window title, then opens the frozen screenshot picker. Mark five areas: street scene excluding the expanded map, world map, a small box centered on New York, a small box centered on Sydney, and the enabled Guess button. All five selections happen in one local picker; they do not click the game. Setup stores only selected control templates, not the full display image. The older capture-only calibration remains separate. Native browsers with blank or stale WindowServer titles use their focused accessibility window title instead; this requires Accessibility permission for Rex.
 
 Rehearse capture and map checks without placing a pin:

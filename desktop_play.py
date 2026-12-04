@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 PRIVATE = ROOT / '.local-demo'
 
 
-def foreground_game(site):
+def foreground_game(site, diagnostics=None):
     """Read the focused window title, never page contents or child elements.
 
     Native browsers can expose a blank/stale WindowServer name while their
@@ -35,11 +35,19 @@ def foreground_game(site):
     import ApplicationServices as AX
     import Quartz
     app = NSWorkspace.sharedWorkspace().frontmostApplication()
+    if diagnostics is not None:
+        diagnostics['front_app'] = str(app.localizedName())
     pid = app.processIdentifier()
     element = AX.AXUIElementCreateApplication(pid)
     error, window = AX.AXUIElementCopyAttributeValue(element, 'AXFocusedWindow', None)
+    if diagnostics is not None:
+        diagnostics['focused_window_error'] = error
     if error == 0 and window is not None:
         error, title = AX.AXUIElementCopyAttributeValue(window, 'AXTitle', None)
+        if diagnostics is not None:
+            diagnostics['title_error'] = error
+            diagnostics['title_available'] = bool(title)
+            diagnostics['game_title_matches'] = bool(title and site in str(title).lower())
         if error == 0 and title:
             return site in str(title).lower()
     windows = Quartz.CGWindowListCopyWindowInfo(
@@ -60,6 +68,25 @@ def wait_for_game(site, guard=foreground_game, timeout=30):
                 return
         time.sleep(.25)
     raise RuntimeError('Could not verify the focused game window. No capture or click occurred. Check that the game is active and Rex has Accessibility permission in System Settings > Privacy & Security.')
+
+
+def activate_game(site, browser_app):
+    """Activate only the requested browser, and only with a matching focused tab."""
+    from AppKit import NSRunningApplication, NSApplicationActivateIgnoringOtherApps
+    import ApplicationServices as AX
+    apps = NSRunningApplication.runningApplicationsWithBundleIdentifier_(browser_app)
+    for app in apps:
+        element = AX.AXUIElementCreateApplication(app.processIdentifier())
+        error, window = AX.AXUIElementCopyAttributeValue(element, 'AXFocusedWindow', None)
+        if error or window is None:
+            continue
+        error, title = AX.AXUIElementCopyAttributeValue(window, 'AXTitle', None)
+        if error or not title or site not in str(title).lower():
+            continue
+        AX.AXUIElementPerformAction(window, 'AXRaise')
+        app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+        return
+    raise RuntimeError('The selected browser does not have the game as its focused tab. Open the game there first. No capture or click occurred.')
 
 
 def difference(a, b):
@@ -168,15 +195,19 @@ class DesktopPlayer:
             file.write(json.dumps({'time': datetime.now(timezone.utc).isoformat(), 'event': event, **data}) + '\n')
 
 
-def setup(gui, site, folder, result_only=False):
+def setup(gui, site, folder, result_only=False, browser_app=None):
     path = folder / 'controls.json'
     if result_only and not path.exists():
         raise RuntimeError('Complete --setup before --setup-result.')
-    input('Show the game in its fixed window position. Press Enter, then switch back to it: ')
+    input('Show the game in its fixed window position. Press Enter to begin setup: ')
+    if browser_app:
+        activate_game(site, browser_app)
     wait_for_game(site)
     with gui.screenshot() as screen:
         config = json.loads(path.read_text()) if result_only else {
             'logical_display': list(gui.size()), 'pixel_display': list(screen.size), 'site': site}
+        if browser_app:
+            config['browser_app'] = browser_app
         if config['logical_display'] != list(gui.size()) or config['pixel_display'] != list(screen.size):
             raise RuntimeError('Display changed. Repeat --setup first.')
         steps = [{'key': 'next', 'label': 'The Next / Play again button on the result screen', 'minimum': 10}] if result_only else [
@@ -207,8 +238,9 @@ def setup(gui, site, folder, result_only=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site', choices=['openguessr','geoguessr'], required=True)
+    parser.add_argument('--browser-app', help='macOS bundle ID of an existing browser; activate only if its focused tab matches the game')
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ('setup','setup-result','preview','play'):
+    for name in ('setup','setup-result','preview','play','diagnose'):
         mode.add_argument('--'+name, action='store_true')
     parser.add_argument('--rounds', type=int, default=1)
     args = parser.parse_args()
@@ -217,13 +249,21 @@ def main():
     import ApplicationServices as AX
     if not AX.AXIsProcessTrusted():
         raise RuntimeError('Accessibility permission is missing for the terminal running Python. Enable Rex (or your terminal app) in System Settings > Privacy & Security > Accessibility, then rerun this command. Screen Recording permission alone is not enough.')
+    if args.diagnose:
+        print('Switch to the game. Checking only foreground app and window-title match for 15 seconds; no screenshots or clicks.', flush=True)
+        for _ in range(15):
+            status = {}
+            status['matched'] = foreground_game(args.site, diagnostics=status)
+            print(json.dumps(status), flush=True)
+            time.sleep(1)
+        return
     import pyautogui as gui
     gui.FAILSAFE = True
     gui.PAUSE = .15
     folder = PRIVATE / ('desktop-'+args.site)
     folder.mkdir(parents=True, exist_ok=True)
     if args.setup or args.setup_result:
-        setup(gui, args.site, folder, args.setup_result)
+        setup(gui, args.site, folder, args.setup_result, args.browser_app)
         return
     path = folder / 'controls.json'
     if not path.exists():
@@ -236,7 +276,12 @@ def main():
     player = DesktopPlayer(gui, config, folder, args.site)
     run = folder / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     run.mkdir()
-    countdown('Switch to the game. Move the pointer to the upper-left display corner to stop; Ctrl+C also stops.')
+    browser_app = args.browser_app or config.get('browser_app')
+    if browser_app:
+        activate_game(args.site, browser_app)
+        wait_for_game(args.site)
+    else:
+        countdown('Switch to the game. Move the pointer to the upper-left display corner to stop; Ctrl+C also stops.')
     for number in range(args.rounds):
         session = run / f'round-{number+1:02d}'
         session.mkdir()
