@@ -78,15 +78,26 @@ def activate_game(site, browser_app):
     for app in apps:
         element = AX.AXUIElementCreateApplication(app.processIdentifier())
         error, window = AX.AXUIElementCopyAttributeValue(element, 'AXFocusedWindow', None)
-        if error or window is None:
+        candidates = []
+        if not error and window is not None:
+            title_error, title = AX.AXUIElementCopyAttributeValue(window, 'AXTitle', None)
+            if not title_error and title and site in str(title).lower():
+                candidates = [window]
+        if not candidates:
+            # The temporary picker can be the focused window. Inspect only the
+            # requested browser's top-level window titles to restore the game.
+            error, windows = AX.AXUIElementCopyAttributeValue(element, 'AXWindows', None)
+            if not error and windows:
+                for other in windows:
+                    title_error, title = AX.AXUIElementCopyAttributeValue(other, 'AXTitle', None)
+                    if not title_error and title and site in str(title).lower():
+                        candidates.append(other)
+        if len(candidates) != 1:
             continue
-        error, title = AX.AXUIElementCopyAttributeValue(window, 'AXTitle', None)
-        if error or not title or site not in str(title).lower():
-            continue
-        AX.AXUIElementPerformAction(window, 'AXRaise')
         app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+        AX.AXUIElementPerformAction(candidates[0], 'AXRaise')
         return
-    raise RuntimeError('The selected browser does not have the game as its focused tab. Open the game there first. No capture or click occurred.')
+    raise RuntimeError('Could not identify one game window in the selected browser. Open the game there first. No capture or click occurred.')
 
 
 def difference(a, b):
@@ -135,14 +146,22 @@ class DesktopPlayer:
     def open_map(self):
         # Hover supports expanding minimaps without toggling a persistent map.
         self.check()
-        self.gui.moveTo(*center(self.config['map']), duration=.2)
+        self.gui.moveTo(*center(self.config.get('map_hover', self.config['map'])), duration=.2)
         time.sleep(1.2)
         if not self.matches('map'):
             raise RuntimeError('Map does not match the calibrated world view. No pin placed; expand/reset the map and repeat setup.')
 
+    def hide_map(self):
+        self.check()
+        scene = self.config['scene']
+        self.gui.moveTo(scene['x']+8, scene['y']+8, duration=.2)
+        time.sleep(1.2)
+
     def round(self, predictor, session, preview=False):
         self.check()
-        # Capture before opening the map; scene area must exclude its expanded bounds.
+        # Collapse the hover map before image capture. Its expanded overlay may
+        # cover this same scene later, which is expected rather than a new round.
+        self.hide_map()
         with capture(self.gui, self.config) as scene:
             scene.save(session / 'scene.png')
             fingerprint = hashlib.sha256(scene.tobytes()).hexdigest()
@@ -155,15 +174,15 @@ class DesktopPlayer:
             raise RuntimeError('No country anchor available. No map input sent.')
         point = map_pixel(anchor['latitude'], anchor['longitude'], self.config)
         print(f"Model chose {result['predictions'][0]['country']}; country anchor {anchor['latitude']:.2f}, {anchor['longitude']:.2f}.", flush=True)
+        # Compare while BOTH scene captures have the map collapsed.
+        with capture(self.gui, self.config) as current, Image.open(session / 'scene.png') as before:
+            if difference(before, current) > .035:
+                raise RuntimeError('Street scene changed during prediction. Stopped before placing a pin.')
         self.open_map()
         if preview:
             self.record(session, 'preview_complete', intended_map_point=point)
             print('Preview passed map/control checks. No pin placed or guess submitted.', flush=True)
             return
-        # Reject changed scenes (new round, camera movement, or a loading frame).
-        with capture(self.gui, self.config) as current, Image.open(session / 'scene.png') as before:
-            if difference(before, current) > .035:
-                raise RuntimeError('Street scene changed during prediction. Stopped before placing a pin.')
         self.check()
         self.gui.click(*point)
         time.sleep(.4)
@@ -203,34 +222,55 @@ def setup(gui, site, folder, result_only=False, browser_app=None):
     if browser_app:
         activate_game(site, browser_app)
     wait_for_game(site)
+    if not browser_app and not result_only:
+        raise RuntimeError('Hover-map setup needs --browser-app so it can return to the game between the two picker stages.')
+    config = json.loads(path.read_text()) if result_only else {
+        'logical_display': list(gui.size()), 'site': site, 'browser_app': browser_app}
+    if not result_only:
+        # Move away from the bottom-right hover map, without clicking anywhere.
+        gui.moveTo(12, 12, duration=.2)
+        time.sleep(1.5)
     with gui.screenshot() as screen:
-        config = json.loads(path.read_text()) if result_only else {
-            'logical_display': list(gui.size()), 'pixel_display': list(screen.size), 'site': site}
-        if browser_app:
-            config['browser_app'] = browser_app
-        if config['logical_display'] != list(gui.size()) or config['pixel_display'] != list(screen.size):
-            raise RuntimeError('Display changed. Repeat --setup first.')
-        steps = [{'key': 'next', 'label': 'The Next / Play again button on the result screen', 'minimum': 10}] if result_only else [
-            {'key': 'scene', 'label': 'Street scene only; exclude the EXPANDED guessing map', 'minimum': 100},
-            {'key': 'map', 'label': 'The expanded world map (exclude buttons and borders)', 'minimum': 100},
-            {'key': 'new_york', 'label': 'A small box centered on New York City on that map', 'minimum': 2},
-            {'key': 'sydney', 'label': 'A small box centered on Sydney on the same map', 'minimum': 2},
-            {'key': 'guess', 'label': 'The ENABLED Guess button; place a temporary pin before setup', 'minimum': 10}]
-        areas = choose_region(screen, list(gui.size()), steps=steps)
-        config.update({k:v for k,v in areas.items() if k not in {'new_york', 'sydney'}})
-        if not result_only:
-            a, b = config['scene'], config['map']
-            if (max(a['x'], b['x']) < min(a['x']+a['width'], b['x']+b['width'])
-                    and max(a['y'], b['y']) < min(a['y']+a['height'], b['y']+b['height'])):
-                raise RuntimeError('Scene overlaps the expanded map. Repeat setup with separate areas.')
-            config['landmarks'] = [dict(zip(('x','y'), center(areas[k])), latitude=lat, longitude=lon)
+        if result_only:
+            if config['logical_display'] != list(gui.size()) or config['pixel_display'] != list(screen.size):
+                raise RuntimeError('Display changed. Repeat --setup first.')
+            areas = choose_region(screen, list(gui.size()), steps=[
+                {'key':'next', 'label':'The Next / Play again button on the result screen', 'minimum':10}])
+            config.update(areas)
+            with crop(screen, config['next'], config) as image:
+                image.save(folder / 'next.png')
+        else:
+            config['pixel_display'] = list(screen.size)
+            areas = choose_region(screen, list(gui.size()), steps=[
+                {'key':'scene', 'label':'Street scene only, excluding the small minimap and other controls', 'minimum':100},
+                {'key':'map_hover', 'label':'The SMALL minimap: where the pointer should hover to expand it', 'minimum':20}])
+            config.update(areas)
+    if not result_only:
+        activate_game(site, browser_app)
+        wait_for_game(site)
+        # The pointer must remain inside the collapsed minimap while capturing
+        # its expanded state. Opening the picker happens AFTER this screenshot.
+        gui.moveTo(*center(config['map_hover']), duration=.25)
+        time.sleep(1.5)
+        if not foreground_game(site):
+            raise RuntimeError('Game focus changed before expanded-map capture. Setup stopped.')
+        with gui.screenshot() as expanded:
+            if list(expanded.size) != config['pixel_display']:
+                raise RuntimeError('Display scaling changed during setup.')
+            areas = choose_region(expanded, list(gui.size()), steps=[
+                {'key':'map', 'label':'The EXPANDED map: map tiles only, excluding controls', 'minimum':100},
+                {'key':'new_york', 'label':'A small box centered on New York City on this expanded map', 'minimum':2},
+                {'key':'sydney', 'label':'A small box centered on Sydney on this same expanded map', 'minimum':2},
+                {'key':'guess', 'label':'The enabled Guess button below the expanded map', 'minimum':10}])
+            config.update({k:v for k,v in areas.items() if k not in {'new_york','sydney'}})
+            config['landmarks'] = [dict(zip(('x','y'),center(areas[k])), latitude=lat, longitude=lon)
                                    for k,lat,lon in [('new_york',40.7128,-74.0060),('sydney',-33.8688,151.2093)]]
             map_pixel(40.7128,-74.0060,config)
             map_pixel(-33.8688,151.2093,config)
-            config.pop('next', None)  # Old result controls cannot survive a layout recalibration.
-        for key in ('next',) if result_only else ('map','guess'):
-            with crop(screen, config[key], config) as image:
-                image.save(folder / f'{key}.png')
+            for key in ('map','guess'):
+                with crop(expanded,config[key],config) as image:
+                    image.save(folder / f'{key}.png')
+        config['hover_setup_version'] = 2
     path.write_text(json.dumps(config, indent=2))
     print('Controls saved. Setup sent no game clicks. Close the picker and return to the game.', flush=True)
 

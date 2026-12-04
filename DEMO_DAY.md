@@ -6,10 +6,10 @@ The AI joins one group-game seat on the model laptop. A visitor joins another se
 
 `desktop_play.py` operates an existing, manually signed-in browser on macOS. It does not launch an automated browser or handle login. OpenGuessr and GeoGuessr use separate calibration profiles. **Live automatic submission has not yet been verified on either site.** The synthetic controller checks pass, but are not a gameplay demonstration.
 
-Keep the game on the primary display at a fixed size. Expand the guessing map and set a world view containing New York and Sydney. Place a temporary pin to enable Guess, but do not submit it. Then run:
+Keep the game on the primary display at a fixed size. Set a world map view containing New York and Sydney, and place a temporary pin to enable Guess without submitting it. The map may shrink when the pointer leaves; that is expected. Use the browser activation option below for hover-map setup:
 
 ```sh
-python desktop_play.py --site openguessr --setup
+python desktop_play.py --site openguessr --browser-app com.officecommun.search --setup
 ```
 
 For Search on macOS, setup can activate the existing game window automatically:
@@ -18,9 +18,9 @@ For Search on macOS, setup can activate the existing game window automatically:
 python desktop_play.py --site openguessr --browser-app com.officecommun.search --setup
 ```
 
-The browser must already have OpenGuessr as its focused tab. Activation refuses an unrelated focused tab. The bundle ID is saved with the calibration and reused on later runs; other browsers can supply their own bundle IDs. This avoids a visible game sitting behind ChatGPT or Rex while the foreground guard waits. To diagnose focus without screenshots or clicks, use `--diagnose`; it prints only the foreground app name, accessibility error codes, and whether the game title matches, never the unrelated window title.
+The selected browser must already contain an identifiable OpenGuessr window. Activation uses its focused game window, or restores a single matching game window when the temporary picker has focus; it refuses ambiguity or an unrelated window. The bundle ID is saved with calibration and reused on later runs; other browsers can supply their own bundle IDs. This avoids a visible game sitting behind ChatGPT or Rex while the foreground guard waits. To diagnose focus without screenshots or clicks, use `--diagnose`; it prints only the foreground app name, accessibility error codes, and whether the game title matches, never the unrelated window title.
 
-Press Enter in Rex, then switch to the game. Setup waits up to 30 seconds for its focused window title, then opens the frozen screenshot picker. Mark five areas: street scene excluding the expanded map, world map, a small box centered on New York, a small box centered on Sydney, and the enabled Guess button. All five selections happen in one local picker; they do not click the game. Setup stores only selected control templates, not the full display image. The older capture-only calibration remains separate. Native browsers with blank or stale WindowServer titles use their focused accessibility window title instead; this requires Accessibility permission for Rex.
+Press Enter in Rex. Setup activates the selected game browser and moves the pointer away from the minimap. The first frozen-image picker asks for the street scene excluding the SMALL minimap, and the small minimap's hover area. Setup then returns to the game, hovers over that area itself, waits for expansion, and takes a second frozen screenshot before opening the next picker. That second picker asks for the EXPANDED map, New York, Sydney, and the enabled Guess button. There is no requirement to hold a hover while switching to Rex or the picker. Pacific-centered map views are supported through longitude wrapping. Setup stores selected control templates, not full desktop screenshots. The older capture-only calibration remains separate. Native browsers with blank or stale WindowServer titles use their accessibility window titles instead; this requires Accessibility permission for Rex.
 
 Rehearse capture and map checks without placing a pin:
 
@@ -34,7 +34,7 @@ Then attempt one complete round:
 python desktop_play.py --site openguessr --play
 ```
 
-The model loads once, captures the selected scene, saves its prediction before any input, checks the map, places the predicted country anchor, checks the enabled Guess button, and clicks it. Without a calibrated result control it stops after that single submission attempt. Inspect the actual result; a click log is not proof of acceptance.
+The model loads once, collapses the hover map, captures the selected scene, saves its prediction, and checks scene stability while the map is still collapsed. It then hovers inside the SMALL map's recorded area, checks the EXPANDED map, places the country anchor, checks the enabled Guess button, and clicks it. Expanding a map over the street image is expected and is not treated as a changed scene. Without a calibrated result control it stops after that single submission attempt. Inspect the actual result; a click log is not proof of acceptance.
 
 After a successful rehearsal, calibrate the Next / Play again button while the result screen is visible:
 

@@ -6,14 +6,15 @@ from unittest.mock import patch, Mock
 from types import SimpleNamespace
 
 from PIL import Image
-from desktop_play import DesktopPlayer, crop, foreground_game, wait_for_game, activate_game
-from game_geometry import mercator
+from desktop_play import DesktopPlayer, crop, foreground_game, wait_for_game, activate_game, setup
+from game_geometry import mercator, map_pixel
 
 
 class FakeGUI:
     def __init__(self, screen):
         self.image = screen
         self.clicks = []
+        self.moves = []
 
     def size(self):
         return self.image.size
@@ -22,7 +23,7 @@ class FakeGUI:
         return self.image.copy()
 
     def moveTo(self, *args, **kwargs):
-        pass
+        self.moves.append(args)
 
     def click(self, *point):
         self.clicks.append(point)
@@ -89,15 +90,65 @@ class DesktopPlayTests(unittest.TestCase):
 
     @patch('desktop_play.time.sleep')
     def test_scene_change_after_prediction_prevents_pin(self, _sleep):
-        original = self.player.open_map
-        def change_scene():
-            original()
+        original = self.predictor()
+        def predict_then_change(images):
             from PIL import ImageChops
+            result = original.predict_views(images)
             self.gui.image.paste(ImageChops.invert(self.gui.image.crop((0,0,400,400))), (0,0))
-        self.player.open_map = change_scene
+            return result
         with self.assertRaisesRegex(RuntimeError,'Street scene changed'):
-            self.player.round(self.predictor(),self.folder)
+            self.player.round(SimpleNamespace(predict_views=predict_then_change),self.folder)
         self.assertEqual(self.gui.clicks,[])
+
+    @patch('desktop_play.time.sleep')
+    def test_expanded_overlay_is_not_mistaken_for_changed_scene(self, _sleep):
+        original = self.player.open_map
+        def expand_overlay():
+            original()
+            self.gui.image.paste((0,0,0),(0,0,400,400))
+        self.player.open_map = expand_overlay
+        self.player.round(self.predictor(),self.folder)
+        self.assertEqual(len(self.gui.clicks),2)
+
+    @patch('desktop_play.time.sleep')
+    def test_hover_uses_small_map_position_not_expanded_map_center(self, _sleep):
+        self.config['map_hover'] = {'x':850,'y':300,'width':30,'height':30}
+        self.player.open_map()
+        self.assertEqual(self.gui.moves[-1],(865,315))
+
+    def test_pacific_centered_world_map_wraps_longitudes(self):
+        landmarks = []
+        for lat,lon in [(40.7128,-74.006),(-33.8688,151.2093)]:
+            u,v = mercator(lat,lon)
+            landmarks.append({'latitude':lat,'longitude':lon,'x':1000*(u+(lon<0)),'y':1000*v})
+        config = {'landmarks':landmarks,'map':{'x':0,'y':0,'width':1800,'height':1000}}
+        for landmark in landmarks:
+            x,y = map_pixel(landmark['latitude'],landmark['longitude'],config)
+            self.assertAlmostEqual(x,landmark['x'])
+            self.assertAlmostEqual(y,landmark['y'])
+
+    @patch('desktop_play.time.sleep')
+    @patch('desktop_play.foreground_game', return_value=True)
+    @patch('desktop_play.wait_for_game')
+    @patch('desktop_play.activate_game')
+    @patch('builtins.input', return_value='')
+    def test_setup_hovers_before_second_frozen_capture(self, *_mocks):
+        hover = {'x':850,'y':300,'width':30,'height':30}
+        def picker(image, logical_size, **kwargs):
+            if kwargs['steps'][0]['key'] == 'scene':
+                return {'scene':self.config['scene'],'map_hover':hover}
+            self.assertEqual(self.gui.moves[-1],(865,315))
+            a,b = self.config['landmarks']
+            def around(p):
+                return {'x':p['x']-2,'y':p['y']-2,'width':4,'height':4}
+            return {'map':self.config['map'],'new_york':around(a),'sydney':around(b),'guess':self.config['guess']}
+        with patch('desktop_play.choose_region',side_effect=picker) as choose:
+            setup(self.gui,'openguessr',self.folder,browser_app='test.browser')
+        self.assertEqual(choose.call_count,2)
+        self.assertEqual(self.gui.clicks,[])
+        saved = json.loads((self.folder/'controls.json').read_text())
+        self.assertEqual(saved['map_hover'],hover)
+        self.assertEqual(saved['hover_setup_version'],2)
 
 
 class FocusedWindowTests(unittest.TestCase):
@@ -106,7 +157,7 @@ class FocusedWindowTests(unittest.TestCase):
             app = Mock()
             running = SimpleNamespace(runningApplicationsWithBundleIdentifier_=lambda _: [app])
             ax = SimpleNamespace(AXUIElementCreateApplication=lambda _:object(),
-                                 AXUIElementCopyAttributeValue=Mock(side_effect=[(0,object()),(0,title)]),
+                                 AXUIElementCopyAttributeValue=Mock(side_effect=[(0,object()),(0,title),(0,[])]),
                                  AXUIElementPerformAction=Mock())
             with patch.dict('sys.modules', {'AppKit':SimpleNamespace(NSRunningApplication=running,NSApplicationActivateIgnoringOtherApps=2),
                                            'ApplicationServices':ax}):
@@ -114,7 +165,7 @@ class FocusedWindowTests(unittest.TestCase):
                     activate_game('openguessr','test.browser')
                     app.activateWithOptions_.assert_called_once_with(2)
                 else:
-                    with self.assertRaisesRegex(RuntimeError,'focused tab'):
+                    with self.assertRaisesRegex(RuntimeError,'one game window'):
                         activate_game('openguessr','test.browser')
                     app.activateWithOptions_.assert_not_called()
                     ax.AXUIElementPerformAction.assert_not_called()
