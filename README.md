@@ -36,6 +36,8 @@ Multiple-view inference averages logits across actual camera views before softma
 
 ## Private group-game player — experimental
 
+Ordinary manual login in the user's default browser succeeds. A separate, browser-independent capture adapter now supports a manually selected street-scene rectangle with Retina scaling. `python desktop_capture.py --setup` calibrates capture; `--predict` captures one scene and predicts locally. This adapter is capture-only: it does not log in, interact with verification, place pins, or submit guesses. Screen-capture permission and a live preview check are required before use. Install its optional dependencies with `python -m pip install -r requirements-desktop.txt`.
+
 The dedicated browser currently encounters a human-verification failure during manual login. Authenticated GeoGuessr gameplay is blocked pending a supported access path; the adapter is not demo-ready. See the observed blocker in [DEMO_DAY.md](DEMO_DAY.md). The local prediction interface is independent of this login issue.
 
 See [DEMO_DAY.md](DEMO_DAY.md) for setup and current limitations. The player opens its own visible browser window, so the participant's default browser does not need to change. Chromium, Firefox, and WebKit are selectable automation backends; live GeoGuessr compatibility is not yet verified for all three.

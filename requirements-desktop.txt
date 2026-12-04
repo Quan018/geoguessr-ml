@@ -1,0 +1,2 @@
+# Optional browser-independent capture. OS screen-recording permission is required.
+PyAutoGUI>=0.9.54,<1
