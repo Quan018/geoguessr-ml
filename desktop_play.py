@@ -26,17 +26,40 @@ PRIVATE = ROOT / '.local-demo'
 
 
 def foreground_game(site):
-    """Read only the front app's top-level window titles, never page contents."""
+    """Read the focused window title, never page contents or child elements.
+
+    Native browsers can expose a blank/stale WindowServer name while their
+    focused accessibility window has the current tab title.
+    """
     from AppKit import NSWorkspace
+    import ApplicationServices as AX
     import Quartz
     app = NSWorkspace.sharedWorkspace().frontmostApplication()
     pid = app.processIdentifier()
+    element = AX.AXUIElementCreateApplication(pid)
+    error, window = AX.AXUIElementCopyAttributeValue(element, 'AXFocusedWindow', None)
+    if error == 0 and window is not None:
+        error, title = AX.AXUIElementCopyAttributeValue(window, 'AXTitle', None)
+        if error == 0 and title:
+            return site in str(title).lower()
     windows = Quartz.CGWindowListCopyWindowInfo(
         Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
         Quartz.kCGNullWindowID)
     front = next((w for w in windows if w.get('kCGWindowOwnerPID') == pid
                   and w.get('kCGWindowLayer') == 0), None)
     return bool(front and site in str(front.get('kCGWindowName', '')).lower())
+
+
+def wait_for_game(site, guard=foreground_game, timeout=30):
+    print('Switch to the game. Waiting up to 30 seconds for its focused window…', flush=True)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if guard(site):
+            time.sleep(1)
+            if guard(site):
+                return
+        time.sleep(.25)
+    raise RuntimeError('Could not verify the focused game window. No capture or click occurred. Check that the game is active and Rex has Accessibility permission in System Settings > Privacy & Security.')
 
 
 def difference(a, b):
@@ -150,9 +173,7 @@ def setup(gui, site, folder, result_only=False):
     if result_only and not path.exists():
         raise RuntimeError('Complete --setup before --setup-result.')
     input('Show the game in its fixed window position. Press Enter, then switch back to it: ')
-    countdown('Capturing the game for one-time control setup.')
-    if not foreground_game(site):
-        raise RuntimeError('The selected game is not in front. Setup did not capture another page.')
+    wait_for_game(site)
     with gui.screenshot() as screen:
         config = json.loads(path.read_text()) if result_only else {
             'logical_display': list(gui.size()), 'pixel_display': list(screen.size), 'site': site}
@@ -193,6 +214,9 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.rounds <= 20:
         parser.error('--rounds must be between 1 and 20')
+    import ApplicationServices as AX
+    if not AX.AXIsProcessTrusted():
+        raise RuntimeError('Accessibility permission is missing for the terminal running Python. Enable Rex (or your terminal app) in System Settings > Privacy & Security > Accessibility, then rerun this command. Screen Recording permission alone is not enough.')
     import pyautogui as gui
     gui.FAILSAFE = True
     gui.PAUSE = .15

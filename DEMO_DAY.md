@@ -12,7 +12,7 @@ Keep the game on the primary display at a fixed size. Expand the guessing map an
 python desktop_play.py --site openguessr --setup
 ```
 
-Press Enter in Rex, switch to the game during the countdown, and mark five areas on the frozen screenshot: street scene excluding the expanded map, world map, a small box centered on New York, a small box centered on Sydney, and the enabled Guess button. All five selections happen in one local picker; they do not click the game. Setup stores only selected control templates, not the full display image. The older capture-only calibration remains separate.
+Press Enter in Rex, then switch to the game. Setup waits up to 30 seconds for its focused window title, then opens the frozen screenshot picker. Mark five areas: street scene excluding the expanded map, world map, a small box centered on New York, a small box centered on Sydney, and the enabled Guess button. All five selections happen in one local picker; they do not click the game. Setup stores only selected control templates, not the full display image. The older capture-only calibration remains separate. Native browsers with blank or stale WindowServer titles use their focused accessibility window title instead; this requires Accessibility permission for Rex.
 
 Rehearse capture and map checks without placing a pin:
 

@@ -2,10 +2,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 
 from PIL import Image
-from desktop_play import DesktopPlayer, crop
+from desktop_play import DesktopPlayer, crop, foreground_game, wait_for_game
 from game_geometry import mercator
 
 
@@ -97,3 +98,23 @@ class DesktopPlayTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Street scene changed'):
             self.player.round(self.predictor(),self.folder)
         self.assertEqual(self.gui.clicks,[])
+
+
+class FocusedWindowTests(unittest.TestCase):
+    def test_focused_title_overrides_stale_windowserver_title(self):
+        for title, expected in [('OpenGuessr - Free GeoGuessr Alternative', True),
+                                ('An unrelated browser tab', False)]:
+            app = SimpleNamespace(processIdentifier=lambda:123)
+            workspace = SimpleNamespace(sharedWorkspace=lambda:SimpleNamespace(frontmostApplication=lambda:app))
+            ax = SimpleNamespace(AXUIElementCreateApplication=lambda _:object(),
+                                 AXUIElementCopyAttributeValue=Mock(side_effect=[(0,object()), (0,title)]))
+            quartz = SimpleNamespace(CGWindowListCopyWindowInfo=Mock(side_effect=AssertionError('Should use focused title')))
+            with patch.dict('sys.modules', {'AppKit':SimpleNamespace(NSWorkspace=workspace),
+                                           'ApplicationServices':ax, 'Quartz':quartz}):
+                self.assertEqual(foreground_game('openguessr'),expected)
+
+    @patch('desktop_play.time.sleep')
+    def test_setup_waits_for_game_instead_of_fixed_deadline(self, _sleep):
+        guard = Mock(side_effect=[False,False,True,True])
+        wait_for_game('openguessr',guard=guard)
+        self.assertEqual(guard.call_count,4)
