@@ -1,5 +1,7 @@
 # Private group-game demo
 
+**Current development path:** use the [browser companion rehearsal](companion/README.md) instead of continuing fixed desktop calibration. The companion derives capture bounds from the current page and sends the model's anchor through the guessing map's public click interface. A live round is still required to verify compatibility. The desktop instructions below are retained as prototype history/fallback, not the preferred final workflow.
+
 The AI joins one group-game seat on the model laptop. A visitor joins another seat from a separate laptop. The model remains the source of the AI's country choice; an LLM is not asked to identify the scene.
 
 ## Existing-window controller: current rehearsal

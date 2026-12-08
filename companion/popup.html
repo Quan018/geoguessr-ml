@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>GeoGuessr ML</title>
+  <style>
+    body {
+      width: 330px;
+      margin: 18px;
+      background: #101713;
+      color: #edf2e9;
+      font: 14px/1.5 system-ui;
+    }
+    input,
+    button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: 1px solid #51634d;
+      border-radius: 7px;
+      background: #1a281e;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: #d8ef8c;
+      color: #172016;
+    }
+    small {
+      color: #aabbab;
+    }
+    #status {
+      white-space: pre-wrap;
+    }
+  </style>
+  <h2>GeoGuessr ML</h2>
+  <p>Start the model on this computer:</p>
+  <code>python predict.py --companion --no-open</code>
+  <p>
+    <label
+      >Pairing token from Rex<input
+        id="token"
+        type="password"
+        autocomplete="off" /></label
+    ><button id="pair">Connect local model</button
+    ><button id="open">Open game controls</button>
+  </p>
+  <p id="status" role="status"></p>
+  <small
+    >Private practice only. Images go to 127.0.0.1 on this computer. Country
+    anchors are approximate; this does not predict precise coordinates.</small
+  >
+  <script src="popup.js"></script>
+</html>

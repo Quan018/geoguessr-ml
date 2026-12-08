@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "GeoGuessr ML Companion",
+  "version": "0.2.0",
+  "description": "Local image-model companion for private GeoGuessr and OpenGuessr practice.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "https://openguessr.com/*",
+    "https://www.openguessr.com/*",
+    "https://www.geoguessr.com/*",
+    "https://geoguessr.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "GeoGuessr ML" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://openguessr.com/*",
+        "https://www.openguessr.com/*",
+        "https://www.geoguessr.com/*",
+        "https://geoguessr.com/*"
+      ],
+      "js": ["map-bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://openguessr.com/*",
+        "https://www.openguessr.com/*",
+        "https://www.geoguessr.com/*",
+        "https://geoguessr.com/*"
+      ],
+      "js": ["core.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

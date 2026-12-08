@@ -171,6 +171,8 @@ def screenshot_regions(width, height):
 
 
 def make_handler(predictor):
+    from companion_api import authorized, predict_frame
+    companion_lock = threading.Lock()
     class Handler(BaseHTTPRequestHandler):
         def send_bytes(self, status, payload, content_type):
             self.send_response(status)
@@ -185,7 +187,12 @@ def make_handler(predictor):
             self.send_bytes(status, json.dumps(payload).encode(), "application/json")
 
         def do_GET(self):
-            if self.path == "/":
+            if self.path == '/companion/info':
+                if not authorized(getattr(predictor,'companion_token',None),self.headers.get('X-Companion-Token')):
+                    self.send_json(403, {'error':'Companion is not paired. Start Python with --companion and copy its token into the extension.'})
+                    return
+                self.send_json(200, {'encoder':predictor.encoder_name,'country_count':len(predictor.countries),'model_id':predictor.model_id})
+            elif self.path == "/":
                 self.send_bytes(200, (ROOT / 'web' / 'index.html').read_bytes(), "text/html; charset=utf-8")
             elif self.path in {'/app.js', '/style.css'}:
                 self.send_bytes(200, (ROOT / 'web' / self.path[1:]).read_bytes(),
@@ -202,6 +209,23 @@ def make_handler(predictor):
                 self.send_json(404, {"error": "Not found"})
 
         def do_POST(self):
+            if self.path == '/companion/predict':
+                if not authorized(getattr(predictor,'companion_token',None),self.headers.get('X-Companion-Token')):
+                    self.send_json(403, {'error':'Companion pairing token is missing or incorrect.'})
+                    return
+                try:
+                    length=int(self.headers.get('Content-Length','0'))
+                    if not 0<length<=40*1024*1024:
+                        raise ValueError('Invalid captured frame length.')
+                    data=json.loads(self.rfile.read(length))
+                    with companion_lock:
+                        result=predict_frame(predictor,data)
+                    self.send_json(200,result)
+                except (ValueError,OSError,Image.DecompressionBombError) as error:
+                    self.send_json(400,{'error':str(error)})
+                except RuntimeError:
+                    self.send_json(500,{'error':'Model inference failed. Check the local terminal.'})
+                return
             if self.path not in {"/predict", "/compare", "/scene"}:
                 self.send_json(404, {"error": "Not found"})
                 return
@@ -261,10 +285,15 @@ def main():
     parser.add_argument("--encoder", choices=["resnet18", "clip", "expanded", "expanded200", "finetuned"], default="finetuned", help="Choose which trained model to use")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument('--companion', action='store_true', help='Enable token-protected local browser-companion inference')
     args = parser.parse_args()
     torch.set_num_threads(min(4, torch.get_num_threads()))
     print("Loading the saved country classifier...", flush=True)
     predictor = Predictor(args.encoder)
+    if args.companion:
+        from companion_api import pairing_token
+        predictor.companion_token=pairing_token(ROOT)
+        print(f'Companion pairing token (keep private): {predictor.companion_token}', flush=True)
     print(f"Ready: {predictor.encoder_name}, {len(predictor.countries)} countries, running on {predictor.device}.", flush=True)
     if args.image:
         with Image.open(args.image) as image:
