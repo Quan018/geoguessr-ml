@@ -55,3 +55,5 @@ Companion 0.3.1 adds a token-protected street-crop readiness check before accept
 This is a narrow guard for the observed black loading frame. It does not detect all partially loaded tiles, blur, or poor scene quality, and a nearly black real scene may also be rejected. No camera heading, location metadata, or game answers are inspected for readiness.
 
 Checks: **23 JavaScript checks and 44 Python checks passed**, with three optional browser fixtures skipped. New checks cover black frames with navigation arrows, a readiness request without inference, bounded retry, persistent failure, and Stop during retry. Live verification of the updated build and a fresh paired benchmark are separate steps; the trained checkpoint remains unchanged.
+
+The updated capture checks were subsequently exercised in a [20-round paired live pilot](live-camera-pilot.md), followed by a canceled camera capture and five automatic single-view rounds. The report records the measured country results, four unresolved labels, observed crop dimensions, and remaining display/shared-game verification limits. The current model and single-view default were retained.
