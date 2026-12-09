@@ -23,6 +23,14 @@ python plan_expansion.py
 python run_data_expansion.py
 ```
 
+For an unattended Mac download, run it in a dedicated Rex tab so it remains independent of a temporary development command session:
+
+```sh
+caffeinate -i python -u run_data_expansion.py
+```
+
+The command prevents idle system sleep while this job runs, while allowing the displays to sleep. Keep the Mac on power and connected; this does not override shutdown, power loss, or forced sleep. Progress records both the runner PID and the collector PID. A previous temporary command session ended before saving photos; it was resumed in Rex using the same plan and manifest.
+
 To start the collector while the planner is still running, use `python run_data_expansion.py --wait-for-plan`. Keep the computer awake and connected. Download progress is in `.local-demo/expansion/collection.log`; the state is in `job.json` in the same directory. Request spacing alone is about 4.4 hours for 2,000 photos, plus metadata scanning, network transfer, and service cooldowns. The job does not train a model automatically.
 
 The planner needs metadata access through `huggingface_hub` and PyArrow. It does not request the image column. `HF_HUB_CACHE` can point to a writable project cache when the normal user cache is read-only. A cached validation audit is reused only when both checkpoint and split hashes match. Environments using a SOCKS proxy also need `socksio`.

@@ -50,9 +50,11 @@ def main():
         update('downloading', planned=len(selection['selected']))
         with (DIRECTORY / 'collection.log').open('a') as log:
             command = [sys.executable, '-u', str(ROOT/'collect_full.py'), '--selection-plan', str(plan), '--max-new', '2000']
-            result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
-        if result.returncode:
-            raise RuntimeError(f'Collector exited with code {result.returncode}; completed images remain saved. Inspect collection.log.')
+            collector = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+            update('downloading', planned=len(selection['selected']), collector_pid=collector.pid)
+            returncode = collector.wait()
+        if returncode:
+            raise RuntimeError(f'Collector exited with code {returncode}; completed images remain saved. Inspect collection.log.')
         manifest = {json.loads(line)['panoid'] for line in (ROOT/'data/world_sample/manifest.jsonl').read_text().splitlines()}
         missing = [r for r in selection['selected'] if r['panoid'] not in manifest]
         if missing:
