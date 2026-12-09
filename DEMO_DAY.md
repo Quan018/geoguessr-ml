@@ -37,6 +37,8 @@ A correct country can still produce a large distance error: the pin is a country
 
 Run logs record the checkpoint identifier, predictions before map input, crop dimensions, cropped-image hashes, and attempted controls. They omit tokens and raw screenshots. A logged result transition is not a parsed score or verified actual-country label.
 
+Use the [paired live-evaluation protocol](docs/live-evaluation.md) to compare first-view and four-view country accuracy on fresh rounds. `evaluate_live.py` joins locked predictions to manually verified post-round country labels, reports missing labels and controller errors, and prevents overlapping exports from inflating the scene count.
+
 ## Fallback and earlier prototypes
 
 If automation stops, the upload interface remains available:
