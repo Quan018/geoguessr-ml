@@ -57,3 +57,29 @@ python train_finetune.py \
 The preparation check refuses incomplete collection, changed reference labels/coordinates, duplicate panoramas, and protected geographic overlap. It adds only the plan's completed locations to training; unrelated new collection rows do not enter this experiment. The candidate restores the current fine-tuned reference, reproduces its validation result before updating, and saves to a new directory. Normalization remains the reference normalization for a controlled warm-start experiment.
 
 Adding data changes class balance; weighted loss is recalculated from the expanded training counts. Compare first guess, top three, average recall, and the eight targeted countries on the same validation locations before choosing a demo model. Reserved test performance is not used to select this candidate. The collection and training scripts never change the demo's checkpoint selection.
+
+After training finishes, save the overall and country-level comparison:
+
+```sh
+python compare_validation.py \
+  --reference-run clip_small_updates_lr1e6_w1 \
+  --candidate-run clip_data_expansion_2000 \
+  --target-countries FR US SE PL ES DE PT IT
+```
+
+This refuses changed country choices or held-out locations, reproduces each saved checkpoint's validation metrics, and writes `validation_comparison.json` in the candidate directory. Each run has its own hash-checked validation audit cache. Test photographs are not opened. Per-country counts are small, so report correct counts alongside percentages and treat these as development results.
+
+## Pilot result, December 9, 2026
+
+All 2,000 planned photographs downloaded successfully. Preparation checks passed with 16,247 training images, the same 1,098 validation images, and the same 1,104 reserved test locations. Training ran on the Mac's MPS device with the parameters above.
+
+| Epoch | First guess | Top three | Average country recall |
+| --- | ---: | ---: | ---: |
+| 0, retained reference | 59.38% | 80.24% | 59.46% |
+| 1 | 58.11% | 80.24% | 56.19% |
+| 2 | 58.01% | 80.97% | 57.58% |
+| 3 | 58.01% | 80.97% | 57.88% |
+
+Early stopping triggered after three epochs without improvement in average country recall. The saved candidate retained epoch zero, so it contains the reference model's learned parameters. The current demo selection stayed unchanged. The modest top-three gain during training did not accompany an improvement in first-guess accuracy or average country recall.
+
+This controlled warm-start attempt did not produce a better replacement. It does not isolate data quantity from the changed class balance, learning rates, or early-stopping schedule. Further experiments should distinguish classifier adaptation from encoder updates before committing to a larger collection. Validation has been reused for development and model selection; these results are not final test estimates. Reserved test photographs remain unevaluated.
