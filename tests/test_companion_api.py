@@ -31,6 +31,30 @@ class CompanionProtocolTests(unittest.TestCase):
         self.assertEqual(model.colors,[(160000,(0,128,0))])
         self.assertEqual(result['capture']['crop_pixels'],[200,100,600,500])
 
+    def test_black_loading_frame_with_navigation_arrows_never_reaches_model(self):
+        from companion_api import check_frame
+        from PIL import ImageDraw
+        with Image.new('RGB',(800,600),'black') as image:
+            ImageDraw.Draw(image).polygon([(390,430),(400,420),(410,430)],fill='white')
+            raw=io.BytesIO();image.save(raw,format='PNG')
+        data=self.frame(frame=base64.b64encode(raw.getvalue()).decode())
+        self.assertFalse(check_frame(data)['ready'])
+        model=FakePredictor()
+        with self.assertRaisesRegex(ValueError,'still loading'):
+            predict_frame(model,data)
+        self.assertEqual(model.count,0)
+
+    def test_paired_quality_check_does_not_run_inference(self):
+        predictor=FakePredictor();predictor.companion_token='a'*32
+        handler=object.__new__(make_handler(predictor));handler.path='/companion/check-frame'
+        payload=json.dumps(self.frame()).encode()
+        handler.headers={'Content-Length':str(len(payload)),'X-Companion-Token':'a'*32}
+        handler.rfile=io.BytesIO(payload);replies=[];handler.send_json=lambda code,data:replies.append((code,data))
+        handler.do_POST()
+        self.assertEqual(replies[0][0],200)
+        self.assertTrue(replies[0][1]['ready'])
+        self.assertEqual(predictor.count,0)
+
     def test_malformed_or_outside_crops_never_reach_model(self):
         for bad in [{'x':-1,'y':0,'width':200,'height':200},
                     {'x':200,'y':0,'width':400,'height':200},
@@ -94,11 +118,13 @@ class CompanionProtocolTests(unittest.TestCase):
 
     def test_unpaired_request_is_denied_before_body_read(self):
         predictor=FakePredictor();predictor.companion_token='a'*32
-        handler=object.__new__(make_handler(predictor));handler.path='/companion/predict'
-        handler.headers={'Content-Length':'999999999','X-Companion-Token':'wrong'}
-        handler.rfile=None;replies=[];handler.send_json=lambda code,data:replies.append(code)
-        handler.do_POST()
-        self.assertEqual(replies,[403]);self.assertEqual(predictor.count,0)
+        for path in ('/companion/predict', '/companion/check-frame'):
+            with self.subTest(path=path):
+                handler=object.__new__(make_handler(predictor));handler.path=path
+                handler.headers={'Content-Length':'999999999','X-Companion-Token':'wrong'}
+                handler.rfile=None;replies=[];handler.send_json=lambda code,data:replies.append(code)
+                handler.do_POST()
+                self.assertEqual(replies,[403]);self.assertEqual(predictor.count,0)
 
     def test_paired_handler_reaches_model(self):
         predictor=FakePredictor();predictor.companion_token='a'*32

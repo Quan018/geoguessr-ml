@@ -187,7 +187,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       try {
         const tab = await active(tabId);
         const frameId = count === 4 ? await cameraFrame(tabId) : null;
-        const frames = [];
+        const frames = [],
+          attempts = [];
         let turns = 0;
         for (let index = 0; index < count; index++) {
           await checkRequest(tabId, nonce);
@@ -195,6 +196,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
             await turnCamera(tabId, frameId, "right");
             turns++;
             await settleCamera(tabId, nonce, 1000);
+          }
+          let captured = false;
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            await checkRequest(tabId, nonce);
             const currentMap = await mapAction(tabId, "info");
             const preparedFrames = await chrome.scripting.executeScript({
               target: { tabId, frameIds: [0] },
@@ -211,16 +216,32 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
                 prepared?.error || "Scene capture guard did not answer.",
               );
             await settleCamera(tabId, nonce, 100);
+            const image = await chrome.tabs.captureVisibleTab(tab.windowId, {
+              format: count === 4 ? "jpeg" : "png",
+              quality: 90,
+            });
+            const frame = {
+              frame: image.split(",")[1],
+              crop: message.crop,
+              viewport: message.viewport,
+            };
+            // The pixels are captured; keep Stop reachable during the local check.
+            await revealCapturePanel(tabId);
+            const quality = await request("/companion/check-frame", frame);
+            await checkRequest(tabId, nonce);
+            if (quality.ready === true) {
+              frames.push(frame);
+              attempts.push(attempt);
+              captured = true;
+              break;
+            }
+            // The next attempt hides the panel again before capturing pixels.
+            if (attempt < 5) await settleCamera(tabId, nonce, 1000);
           }
-          const image = await chrome.tabs.captureVisibleTab(tab.windowId, {
-            format: count === 4 ? "jpeg" : "png",
-            quality: 90,
-          });
-          frames.push({
-            frame: image.split(",")[1],
-            crop: message.crop,
-            viewport: message.viewport,
-          });
+          if (!captured)
+            throw new Error(
+              "Street image stayed blank after five captures. No prediction or map input sent.",
+            );
           await revealCapturePanel(tabId, index + 1, count);
         }
         // Reverse exactly the turns requested, without reading the camera heading.
@@ -234,6 +255,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
           "/companion/predict",
           count === 1 ? frames[0] : { frames },
         );
+        result.capture_attempts = attempts;
         await active(tabId);
         if (requests.get(tabId) !== nonce) throw new Error("Stopped.");
         const id = crypto.randomUUID();

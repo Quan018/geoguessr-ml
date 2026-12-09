@@ -11,12 +11,14 @@ function worker({
   cameraPermission = true,
   delayCamera = false,
   messageAck = true,
+  blankChecks = 0,
 } = {}) {
   const state = {
       captures: 0,
       time: 0,
       turns: [],
       frameBodies: [],
+      qualityChecks: 0,
       placements: 0,
       injections: 0,
       controllerReady,
@@ -121,6 +123,10 @@ function worker({
   context.fetch = async (url, options) => {
     if (url.endsWith("/info"))
       return { ok: true, json: async () => ({ encoder: "fixture" }) };
+    if (url.endsWith("/check-frame")) {
+      state.qualityChecks++;
+      return {ok: true, json: async () => ({ready: state.qualityChecks > blankChecks})};
+    }
     state.frameBodies.push(JSON.parse(options.body));
     if (delayPrediction)
       await new Promise((resolve) => {
@@ -229,6 +235,35 @@ test("four-view capture fuses four frames and reverses only its camera turns", a
   ]);
   assert.equal(w.state.frameBodies[0].frames.length, 4);
   assert.equal(w.state.placements, 0);
+});
+test("blank first frames are retried before inference without extra camera turns", async () => {
+  const w = worker({blankChecks: 2});
+  const reply = await w.send({type:"predict",view_count:4,viewport:{width:100,height:100},crop:{}});
+  assert.equal(reply.ok,true);
+  assert.equal(w.state.captures,6);
+  assert.equal(w.state.frameBodies.length,1);
+  assert.equal(w.state.frameBodies[0].frames.length,4);
+  assert.deepEqual(Array.from(reply.value.capture_attempts),[3,1,1,1]);
+  assert.deepEqual(w.state.turns,["right","right","right","left","left","left"]);
+});
+test("persistent black frames fail closed before model inference or placement", async () => {
+  const w = worker({blankChecks: Infinity});
+  const reply = await w.send({type:"predict",view_count:4,viewport:{width:100,height:100},crop:{}});
+  assert.equal(reply.ok,false);
+  assert.match(reply.error,/stayed blank/);
+  assert.equal(w.state.captures,5);
+  assert.equal(w.state.frameBodies.length,0);
+  assert.equal(w.state.placements,0);
+  assert.deepEqual(w.state.turns,[]);
+});
+test("Stop cancels black-frame retries without inference or another capture", async () => {
+  const w = worker({blankChecks: Infinity});
+  const pending = w.send({type:"predict",viewport:{width:100,height:100},crop:{}});
+  while(!w.state.qualityChecks) await new Promise(r=>setImmediate(r));
+  await w.send({type:"discard"});
+  assert.equal((await pending).ok,false);
+  assert.equal(w.state.captures,1);
+  assert.equal(w.state.frameBodies.length,0);
 });
 test("camera comparison refuses missing optional permission before capture", async () => {
   const w = worker({ cameraPermission: false });

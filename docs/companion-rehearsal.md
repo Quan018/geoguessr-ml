@@ -43,3 +43,15 @@ The same fine-tuned checkpoint was used; no model training or reserved-test eval
 Search did not reliably return replies to worker-to-page messages in this configuration. Opening controls, preparing later captures, and revealing the panel therefore have explicit top-frame isolated-world script paths. Map placement still uses the top-frame public guessing-map bridge. Camera control runs only in supported game documents or Google Maps embed paths, reads no URL query values, and does not use panorama APIs.
 
 Checks after this change: **20 JavaScript checks and 38 Python checks passed**. Three optional synthetic browser fixtures were skipped; live Search/OpenGuessr rehearsal supplies the integration evidence above. Other browsers, actual GeoGuessr group rounds, and the laptop display configuration still need rehearsal. Exported logs and screenshots stay local.
+
+## Loading-frame investigation — December 9, 2026
+
+A prospective paired comparison completed seven consecutive World practice submissions with the same checkpoint. Ground-truth country codes were manually read from the public result map after each submission. The local pilot retains every completed round and its labels.
+
+The first thumbnail on round seven was black except for navigation arrows, while later orientations showed a rendered street. The first-view classifier still produced a strong country score from that loading frame. The comparison was stopped at this point; the seven-round diagnostic pilot is not the planned completed accuracy benchmark and does not establish a preferred camera mode.
+
+Companion 0.3.1 adds a token-protected street-crop readiness check before accepting each frame. It samples the crop and rejects frames with at least 98% near-black pixels (each RGB channel at most 12), including black frames containing small white navigation arrows. It retries the same orientation up to five times, waiting one second between rejected captures. Stop is revealed during these waits and invalidates pending work. Persistent failure stops before model inference or map input. Prediction also checks every crop independently before inference. Accepted capture-attempt counts are included in local run logs.
+
+This is a narrow guard for the observed black loading frame. It does not detect all partially loaded tiles, blur, or poor scene quality, and a nearly black real scene may also be rejected. No camera heading, location metadata, or game answers are inspected for readiness.
+
+Checks: **23 JavaScript checks and 44 Python checks passed**, with three optional browser fixtures skipped. New checks cover black frames with navigation arrows, a readiness request without inference, bounded retry, persistent failure, and Stop during retry. Live verification of the updated build and a fresh paired benchmark are separate steps; the trained checkpoint remains unchanged.

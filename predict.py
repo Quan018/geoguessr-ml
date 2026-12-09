@@ -175,7 +175,7 @@ def screenshot_regions(width, height):
 
 
 def make_handler(predictor):
-    from companion_api import authorized, predict_frame
+    from companion_api import authorized, predict_frame, check_frame
     companion_lock = threading.Lock()
     class Handler(BaseHTTPRequestHandler):
         def send_bytes(self, status, payload, content_type):
@@ -213,7 +213,7 @@ def make_handler(predictor):
                 self.send_json(404, {"error": "Not found"})
 
         def do_POST(self):
-            if self.path == '/companion/predict':
+            if self.path in {'/companion/predict', '/companion/check-frame'}:
                 if not authorized(getattr(predictor,'companion_token',None),self.headers.get('X-Companion-Token')):
                     self.send_json(403, {'error':'Companion pairing token is missing or incorrect.'})
                     return
@@ -223,7 +223,8 @@ def make_handler(predictor):
                         raise ValueError('Invalid captured frame length.')
                     data=json.loads(self.rfile.read(length))
                     with companion_lock:
-                        result=predict_frame(predictor,data)
+                        result=(check_frame(data) if self.path == '/companion/check-frame'
+                                else predict_frame(predictor,data))
                     self.send_json(200,result)
                 except (ValueError,OSError,Image.DecompressionBombError) as error:
                     self.send_json(400,{'error':str(error)})

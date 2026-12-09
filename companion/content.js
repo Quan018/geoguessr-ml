@@ -1,6 +1,6 @@
 (() => {
   try {
-    if (globalThis.__geoMlController?.version === "0.3.0") return;
+    if (globalThis.__geoMlController?.version === "0.3.1") return;
     globalThis.__geoMlController?.stop();
     document.getElementById("geo-ml-companion")?.remove();
     const host = document.createElement("div");
@@ -217,6 +217,7 @@
         first_view_predictions: result.first_view_predictions?.slice(0, 5),
         view_count: result.view_count,
         captures: result.captures,
+        capture_attempts: result.capture_attempts,
         coordinate_guess: result.coordinate_guess,
         capture: result.capture,
         image_sha256: result.image_sha256,
@@ -386,7 +387,7 @@
       show: () => {
         host.hidden = false;
       },
-      version: "0.3.0",
+      version: "0.3.1",
     };
   } catch (error) {
     globalThis.__geoMlStartupError = error.message;

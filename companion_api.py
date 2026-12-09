@@ -82,6 +82,8 @@ def predict_frame(predictor, data):
         for frame in frames:
             scene, capture = crop_frame(frame)
             scenes.append(scene); captures.append(capture)
+            if not scene_readiness(scene)['ready']:
+                raise ValueError('Street image is still loading or blank. Stopped before prediction or map input.')
         hashes = [hashlib.sha256(scene.tobytes()).hexdigest() for scene in scenes]
         if len(set(hashes)) != len(hashes):
             raise ValueError('Camera views did not change. Stopped before prediction or map input.')
@@ -98,3 +100,20 @@ def predict_frame(predictor, data):
         return result
     finally:
         for scene in scenes: scene.close()
+
+
+def scene_readiness(scene):
+    """Catch observed black loading frames, including frames with white arrows."""
+    with scene.resize((128, 128)) as sample:
+        pixels = sample.tobytes()
+        black = sum(max(pixels[i:i+3]) <= 12 for i in range(0, len(pixels), 3)) / (128 * 128)
+    return {'ready': black < 0.98, 'near_black_fraction': black}
+
+
+def check_frame(data):
+    """Check street pixels without running the model or retaining the screenshot."""
+    scene, capture = crop_frame(data)
+    try:
+        return {**scene_readiness(scene), 'capture': capture}
+    finally:
+        scene.close()

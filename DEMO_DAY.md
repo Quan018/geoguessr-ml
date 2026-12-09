@@ -39,6 +39,8 @@ Run logs record the checkpoint identifier, predictions before map input, crop di
 
 Use the [paired live-evaluation protocol](docs/live-evaluation.md) to compare first-view and four-view country accuracy on fresh rounds. `evaluate_live.py` joins locked predictions to manually verified post-round country labels, reports missing labels and controller errors, and prevents overlapping exports from inflating the scene count.
 
+The companion retries near-black loading frames before prediction, up to five captures per orientation. If the street remains blank, it stops before placing or submitting a guess. This guard addresses an observed loading-frame failure; it does not establish whether four-view mode is more accurate. Check the captured thumbnails during rehearsal.
+
 ## Fallback and earlier prototypes
 
 If automation stops, the upload interface remains available:
