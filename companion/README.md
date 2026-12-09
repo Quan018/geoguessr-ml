@@ -2,7 +2,7 @@
 
 This replaces fixed desktop coordinates with tab capture, live element bounds, and the guessing map's public click API. Moving the browser window or changing display resolution does not require desktop calibration. Captures are checked against the current viewport; a layout or round change during inference stops placement.
 
-**Status:** protocol and JavaScript unit checks pass. A full Search/OpenGuessr round and a GeoGuessr private-group round have not yet been verified. Headless browser integration tests are included, but launching test Chromium from the restricted development shell failed. Do not present this build as a verified autonomous player until the live rehearsal succeeds.
+**Live rehearsal:** Search/OpenGuessr completed eight model-driven submissions, including a five-round automatic practice run and a submission after changing the browser window size. The game displayed result screens. See [rehearsal evidence](../docs/companion-rehearsal.md). GeoGuessr private-group controls and other browsers remain unverified. Headless integration fixtures are included, but test Chromium could not launch from the restricted development shell; those fixtures were not counted as passing.
 
 ## Install and pair
 
@@ -10,8 +10,8 @@ This replaces fixed desktop coordinates with tab capture, live element bounds, a
 2. In Search, open Settings → Extensions → Load an unpacked extension, and choose this `companion` folder. Chromium browsers can use their extension developer page → Load unpacked. Other browsers are unverified.
 3. Review the permissions. This build requests only GeoGuessr/OpenGuessr hosts, the active-tab/scripting/storage APIs, and `http://127.0.0.1:8765/`. It has no cookies, history, all-sites, debugger, or remote-model permissions. It does not sign in or handle verification.
 4. Refresh the game once after enabling the extension. The map bridge must initialize before the guessing map is constructed.
-5. Click the extension toolbar button. Copy the private pairing token printed in Rex into the popup and choose **Connect local model**. The token stays in local extension storage and `.local-demo/companion-token`; neither belongs in Git.
-6. Open a private/practice street round, then use the toolbar popup's **Open game controls**. This toolbar invocation grants active-tab capture permission.
+5. Click the extension toolbar button. Copy the private pairing token printed in Rex into the popup and press **Enter** (or choose **Connect local model**). The token stays in local extension storage and `.local-demo/companion-token`; neither belongs in Git.
+6. Open a private/practice street round, then use the toolbar popup's **Open game controls**. This toolbar invocation grants active-tab capture permission. The popup confirms that the page controller loaded before closing. In Search, if Tab skips popup buttons, Option-Tab moves through them; Space activates the focused button.
 
 ## Rehearse in order
 

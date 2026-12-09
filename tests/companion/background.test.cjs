@@ -3,8 +3,19 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
-function worker({ focused = true, delayPrediction = false } = {}) {
-  const state = { captures: 0, placements: 0, token: "a".repeat(32) },
+function worker({
+  focused = true,
+  delayPrediction = false,
+  controllerReady = true,
+  controllerFails = false,
+} = {}) {
+  const state = {
+      captures: 0,
+      placements: 0,
+      injections: 0,
+      controllerReady,
+      token: "a".repeat(32),
+    },
     callbacks = {};
   const chrome = {
     runtime: {
@@ -20,6 +31,7 @@ function worker({ focused = true, delayPrediction = false } = {}) {
     },
     windows: { get: async () => ({ focused }) },
     tabs: {
+      query: async () => [{ id: 1, url: "https://openguessr.com/" }],
       get: async () => ({
         id: 1,
         active: true,
@@ -30,12 +42,20 @@ function worker({ focused = true, delayPrediction = false } = {}) {
         state.captures++;
         return "data:image/png;base64,AAAA";
       },
-      sendMessage: async () => {},
+      sendMessage: async (_id, message) =>
+        message.type === "show"
+          ? { controllerReady: state.controllerReady }
+          : undefined,
       onRemoved: { addListener: () => {} },
       onUpdated: { addListener: () => {} },
     },
     scripting: {
-      executeScript: async () => {
+      executeScript: async (script) => {
+        if (script.files) {
+          state.injections++;
+          state.controllerReady = !controllerFails;
+          return [];
+        }
         state.placements++;
         return [{ result: { event: "map_click_requested" } }];
       },
@@ -122,4 +142,23 @@ test("page content cannot change the pairing token", async () => {
   const result = await w.send({ type: "pair", token: "b".repeat(32) });
   assert.equal(result.ok, false);
   assert.equal(w.state.token, "a".repeat(32));
+});
+test("opening controls recovers a missing page controller and waits for acknowledgment", async () => {
+  const w = worker({ controllerReady: false });
+  const popup = { id: "fixture", url: "chrome-extension://fixture/popup.html" };
+  assert.equal((await w.send({ type: "open" }, popup)).ok, true);
+  assert.equal(w.state.injections, 1);
+  assert.equal((await w.send({ type: "open" }, popup)).ok, true);
+  assert.equal(w.state.injections, 1);
+  assert.equal(w.state.captures, 0);
+});
+test("opening controls reports failure when injection never acknowledges", async () => {
+  const w = worker({ controllerReady: false, controllerFails: true });
+  const reply = await w.send(
+    { type: "open" },
+    { id: "fixture", url: "chrome-extension://fixture/popup.html" },
+  );
+  assert.equal(reply.ok, false);
+  assert.match(reply.error, /controller did not load/);
+  assert.equal(w.state.captures, 0);
 });

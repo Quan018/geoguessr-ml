@@ -36,7 +36,7 @@ Multiple-view inference averages logits across actual camera views before softma
 
 ## Private group-game player — experimental
 
-The current development direction is a [browser companion](companion/README.md): active-tab screenshots, element-relative scene crops, and public guessing-map click events connected to the existing local Python model. It is intended to replace the desktop calibration prototype below. It has scoped game-site/loopback permissions and token-protected inference. Live Search/OpenGuessr and GeoGuessr rehearsals are still pending; see its status and test limitations before using it for a demonstration.
+The [browser companion](companion/README.md) connects active-tab screenshots, element-relative scene crops, and public guessing-map click events to the local Python model. Search/OpenGuessr has completed eight live automatic submissions, including a five-round practice run and a submission after resizing the window. It uses scoped game-site/loopback permissions and token-protected inference. GeoGuessr private-group controls and other browsers still require rehearsal; see the [evidence and limitations](docs/companion-rehearsal.md).
 
 Ordinary manual login in the user's default browser succeeds. A separate, browser-independent capture adapter now supports a manually selected street-scene rectangle with Retina scaling. `python desktop_capture.py --setup` calibrates capture; `--predict` captures one scene and predicts locally. This adapter is capture-only: it does not log in, interact with verification, place pins, or submit guesses. Screen-capture permission and a live preview check are required before use. Install its optional dependencies with `python -m pip install -r requirements-desktop.txt`.
 

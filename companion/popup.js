@@ -21,6 +21,15 @@ document.getElementById("pair").onclick = async () => {
     status.textContent = `Connected: ${info.encoder}\n${info.country_count} countries`;
   } catch {}
 };
+const tokenField = document.getElementById("token");
+tokenField.focus();
+tokenField.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    document.getElementById("pair").click();
+  }
+});
+status.textContent = "Paste the pairing token, then press Enter.";
 document.getElementById("open").onclick = async () => {
   try {
     await send({ type: "open" });

@@ -1,5 +1,7 @@
 (() => {
-  if (globalThis.__geoMlController) return;
+  if (globalThis.__geoMlController?.version === "0.2.1") return;
+  globalThis.__geoMlController?.stop();
+  document.getElementById("geo-ml-companion")?.remove();
   const host = document.createElement("div");
   host.id = "geo-ml-companion";
   Object.assign(host.style, {
@@ -289,10 +291,13 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     if (message.type === "show" || message.type === "capture-complete") {
       host.hidden = false;
+      if (message.type === "show" && typeof reply === "function")
+        reply({ controllerReady: true });
     }
+    return false;
   });
-  globalThis.__geoMlController = { stop };
+  globalThis.__geoMlController = { stop, version: "0.2.1" };
 })();

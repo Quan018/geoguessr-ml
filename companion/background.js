@@ -68,7 +68,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       });
       if (!tab || !GeoMlCore.supported(tab.url))
         throw new Error("Open a GeoGuessr or OpenGuessr round first.");
-      await chrome.tabs.sendMessage(tab.id, { type: "show" });
+      let ready;
+      try {
+        ready = await chrome.tabs.sendMessage(tab.id, { type: "show" });
+      } catch {}
+      if (!ready?.controllerReady) {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ["core.js", "content.js"],
+        });
+        ready = await chrome.tabs.sendMessage(tab.id, { type: "show" });
+      }
+      if (!ready?.controllerReady)
+        throw new Error(
+          "The page controller did not load. Refresh the game and reopen the companion.",
+        );
       return { ok: true };
     }
     if (!sender.tab || !GeoMlCore.supported(sender.tab.url))
