@@ -8,9 +8,15 @@ function worker({
   delayPrediction = false,
   controllerReady = true,
   controllerFails = false,
+  cameraPermission = true,
+  delayCamera = false,
+  messageAck = true,
 } = {}) {
   const state = {
       captures: 0,
+      time: 0,
+      turns: [],
+      frameBodies: [],
       placements: 0,
       injections: 0,
       controllerReady,
@@ -23,6 +29,7 @@ function worker({
       getURL: (path) => "chrome-extension://fixture/" + path,
       onMessage: { addListener: (fn) => (callbacks.message = fn) },
     },
+    permissions: { contains: async () => cameraPermission },
     storage: {
       local: {
         get: async () => ({ token: state.token }),
@@ -44,8 +51,12 @@ function worker({
       },
       sendMessage: async (_id, message) =>
         message.type === "show"
-          ? { controllerReady: state.controllerReady }
-          : undefined,
+          ? messageAck
+            ? { controllerReady: state.controllerReady }
+            : undefined
+          : message.type === "prepare-capture"
+            ? { captureHidden: true }
+            : undefined,
       onRemoved: { addListener: () => {} },
       onUpdated: { addListener: () => {} },
     },
@@ -56,6 +67,30 @@ function worker({
           state.controllerReady = !controllerFails;
           return [];
         }
+        if (script.func?.name === "geoMlCameraControl") {
+          if (script.args[0] === "probe")
+            return [{ frameId: 2, result: { cameraReady: true } }];
+          state.turns.push(script.args[0]);
+          if (delayCamera && script.args[0] === "right")
+            await new Promise((resolve) => (state.finishTurn = resolve));
+          return [{ result: { cameraTurnRequested: script.args[0] } }];
+        }
+        if (script.target.frameIds?.[0] === 0) {
+          if (script.args?.length === 1)
+            return [{ result: { captureHidden: true } }];
+          if (script.args?.length === 2)
+            return [{ result: { panelVisible: true } }];
+          return [
+            {
+              result: {
+                controllerReady: state.controllerReady,
+                error: controllerFails ? "fixture startup failure" : undefined,
+              },
+            },
+          ];
+        }
+        if (script.args?.[0] === "info")
+          return [{ result: { rect: { x: 0, y: 0, width: 20, height: 20 } } }];
         state.placements++;
         return [{ result: { event: "map_click_requested" } }];
       },
@@ -66,16 +101,27 @@ function worker({
     crypto,
     AbortSignal,
     URL,
-    Date,
+    Date: class extends Date {
+      static now() {
+        return state.time;
+      }
+    },
+    setTimeout: (fn, ms) => {
+      state.time += ms;
+      setImmediate(fn);
+    },
     Map,
     Set,
     console,
   });
-  context.importScripts = () =>
-    vm.runInContext(fs.readFileSync("companion/core.js", "utf8"), context);
+  context.importScripts = (...files) => {
+    for (const file of files)
+      vm.runInContext(fs.readFileSync("companion/" + file, "utf8"), context);
+  };
   context.fetch = async (url, options) => {
     if (url.endsWith("/info"))
       return { ok: true, json: async () => ({ encoder: "fixture" }) };
+    state.frameBodies.push(JSON.parse(options.body));
     if (delayPrediction)
       await new Promise((resolve) => {
         state.finish = resolve;
@@ -159,6 +205,62 @@ test("opening controls reports failure when injection never acknowledges", async
     { id: "fixture", url: "chrome-extension://fixture/popup.html" },
   );
   assert.equal(reply.ok, false);
-  assert.match(reply.error, /controller did not load/);
+  assert.match(reply.error, /Page controls did not load/);
   assert.equal(w.state.captures, 0);
+});
+
+test("four-view capture fuses four frames and reverses only its camera turns", async () => {
+  const w = worker();
+  const result = await w.send({
+    type: "predict",
+    view_count: 4,
+    viewport: { width: 100, height: 100 },
+    crop: {},
+  });
+  assert.equal(result.ok, true);
+  assert.equal(w.state.captures, 4);
+  assert.deepEqual(w.state.turns, [
+    "right",
+    "right",
+    "right",
+    "left",
+    "left",
+    "left",
+  ]);
+  assert.equal(w.state.frameBodies[0].frames.length, 4);
+  assert.equal(w.state.placements, 0);
+});
+test("camera comparison refuses missing optional permission before capture", async () => {
+  const w = worker({ cameraPermission: false });
+  assert.equal((await w.send({ type: "predict", view_count: 4 })).ok, false);
+  assert.equal(w.state.captures, 0);
+  assert.deepEqual(w.state.turns, []);
+});
+test("Stop during a camera turn prevents further capture and camera actions", async () => {
+  const w = worker({ delayCamera: true });
+  const pending = w.send({
+    type: "predict",
+    view_count: 4,
+    viewport: { width: 100, height: 100 },
+    crop: {},
+  });
+  while (!w.state.finishTurn)
+    await new Promise((resolve) => setImmediate(resolve));
+  await w.send({ type: "discard" });
+  w.state.finishTurn();
+  assert.equal((await pending).ok, false);
+  assert.equal(w.state.captures, 1);
+  assert.deepEqual(w.state.turns, ["right"]);
+  assert.equal(w.state.placements, 0);
+});
+
+test("controls open through the isolated-world fallback when a browser omits message replies", async () => {
+  const w = worker({ messageAck: false });
+  const result = await w.send(
+    { type: "open" },
+    { id: "fixture", url: "chrome-extension://fixture/popup.html" },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(w.state.captures, 0);
+  assert.equal(w.state.placements, 0);
 });

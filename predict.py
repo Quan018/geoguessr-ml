@@ -111,7 +111,11 @@ class Predictor:
                            for i in probabilities.argsort(descending=True).tolist()]
             individual = logits.softmax(1).cpu()
             views = [{'code': self.countries[int(row.argmax())], 'probability': float(row.max())} for row in individual]
+            first_view_predictions = [{'code': self.countries[i], 'country': COUNTRY_NAMES.get(self.countries[i], self.countries[i]),
+                                       'probability': float(individual[0, i])}
+                                      for i in individual[0].argsort(descending=True).tolist()]
         return {'predictions': predictions, 'views': views, 'view_count': len(images),
+                'first_view_predictions': first_view_predictions,
                 'model_id': self.model_id, 'image_sha256': [hashlib.sha256(im.convert('RGB').tobytes()).hexdigest() for im in images],
                 'coordinate_guess': self.anchors.get(predictions[0]['code']),
                 'coordinate_method': 'country training-location anchor; not a learned coordinate prediction'}

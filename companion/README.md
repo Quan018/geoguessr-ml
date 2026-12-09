@@ -1,17 +1,31 @@
-# Browser companion — development build
+# Browser companion — experimental player
 
 This replaces fixed desktop coordinates with tab capture, live element bounds, and the guessing map's public click API. Moving the browser window or changing display resolution does not require desktop calibration. Captures are checked against the current viewport; a layout or round change during inference stops placement.
 
-**Live rehearsal:** Search/OpenGuessr completed eight model-driven submissions, including a five-round automatic practice run and a submission after changing the browser window size. The game displayed result screens. See [rehearsal evidence](../docs/companion-rehearsal.md). GeoGuessr private-group controls and other browsers remain unverified. Headless integration fixtures are included, but test Chromium could not launch from the restricted development shell; those fixtures were not counted as passing.
+**Live rehearsal:** Search/OpenGuessr completed eight single-view submissions and six four-view submissions, including a five-round automatic practice run in each mode. A live Stop check interrupted camera capture without a subsequent prediction or map action. See [rehearsal evidence](../docs/companion-rehearsal.md). GeoGuessr private-group controls, shared-game transitions, and other browsers remain unverified. The three opt-in headless integration fixtures were skipped because test Chromium could not launch from the restricted development shell.
 
 ## Install and pair
 
 1. Run `python predict.py --encoder finetuned --companion --no-open` from the project venv. Keep it running. The existing model and reserved test set are unchanged.
 2. In Search, open Settings → Extensions → Load an unpacked extension, and choose this `companion` folder. Chromium browsers can use their extension developer page → Load unpacked. Other browsers are unverified.
-3. Review the permissions. This build requests only GeoGuessr/OpenGuessr hosts, the active-tab/scripting/storage APIs, and `http://127.0.0.1:8765/`. It has no cookies, history, all-sites, debugger, or remote-model permissions. It does not sign in or handle verification.
+3. Review the permissions. Single-view mode requests GeoGuessr/OpenGuessr hosts, the active-tab/scripting/storage APIs, and `http://127.0.0.1:8765/`. It has no cookies, history, all-sites, debugger, or remote-model permissions. It does not sign in or handle verification.
 4. Refresh the game once after enabling the extension. The map bridge must initialize before the guessing map is constructed.
 5. Click the extension toolbar button. Copy the private pairing token printed in Rex into the popup and press **Enter** (or choose **Connect local model**). The token stays in local extension storage and `.local-demo/companion-token`; neither belongs in Git.
 6. Open a private/practice street round, then use the toolbar popup's **Open game controls**. This toolbar invocation grants active-tab capture permission. The popup confirms that the page controller loaded before closing. In Search, if Tab skips popup buttons, Option-Tab moves through them; Space activates the focused button.
+
+## Four-view camera comparison
+
+The default is single-view play. For camera comparison, choose **Enable camera comparison** in the extension popup and review the additional browser permission. OpenGuessr embeds its camera on Google.com, so the optional permission covers `google.com` and `www.google.com`. This is a host-wide permission; the camera code limits actions to supported game pages or `/maps/embed` frames and only clicks the named public rotation buttons. It does not access Google search, account data, cookies, panorama queries, or answer coordinates. Declining this permission leaves single-view mode available.
+
+After updating the companion, reload the extension, restart the Python server, and refresh the game. Then:
+
+1. Use **Compare camera views**. It captures the initial view and three successive camera orientations, then requests matching counterclockwise turns. The result compares the first captured view alone against the four-view combination. This button does not place or submit a guess.
+2. Inspect the four street-only thumbnails. A fixed settling interval gives rotation time to complete, but is not a tile-loading guarantee on a slow connection. Exact duplicate crops stop the request; different hashes alone do not prove four fully loaded or equally informative views.
+3. Enable **Use four camera views for play** only when ready to test submission. **Play one round** and **Start five rounds** then use the combined prediction. The checkbox starts unchecked on a fresh page.
+
+The model averages raw country scores before softmax, using the same checkpoint for every view. This adds visual evidence, not training. It can help or hurt; the live rehearsal verifies capture and submission, not an accuracy improvement. The reported first-view baseline comes from the same captured batch. Published validation figures still describe the original single-view preprocessing.
+
+**Stop** cancels remaining camera turns, captures, and placement after the current in-flight operation. A stopped or failed attempt may leave the camera at a different orientation. Rotation uses English-labeled public controls; absent or ambiguous controls stop comparison.
 
 ## Rehearse in order
 
@@ -21,17 +35,17 @@ This replaces fixed desktop coordinates with tab capture, live element bounds, a
 - **Start five rounds**: the default waits for game/host transitions. Enable **Advance singleplayer practice rounds** only for individual practice, not a shared group host seat.
 - **Stop**: test during inference. Pending predictions must not place a pin afterward. The panel returns immediately after capture so Stop remains available while the model runs.
 
-**Export run log** records model predictions before map input, the checkpoint hash, crop bounds, cropped-image hashes, and attempted controls. It contains no pairing token or raw tab screenshot. Result transitions are observed through controls/round labels; actual countries and scores are not extracted yet.
+**Export run log** records model predictions before map input, the checkpoint hash, crop bounds, cropped-image hashes, view counts, the first-view comparison, and attempted controls. It contains no pairing token or raw tab screenshot. Result transitions are observed through controls/round labels; actual countries and scores are not extracted yet.
 
 ## Data boundary
 
-The extension captures the active supported game tab. Its background worker sends the frame and a street-only crop rectangle to the loopback model server. The server validates Retina/viewport scaling, crops in memory, and passes only the street pixels into the classifier. Full tab images are not saved. A map overlay is excluded using its current DOM bounds; no timed hovering or desktop rectangle picker is used.
+The extension captures the active supported game tab. Its background worker sends the frame and a street-only crop rectangle to the loopback model server. The server validates Retina/viewport scaling, crops in memory, and passes only the street pixels into the classifier. Full tab images are not saved. Four-view responses include small street-crop previews in memory for inspection; previews are not included in exported run logs. A map overlay is excluded using its current DOM bounds; no timed hovering or desktop rectangle picker is used.
 
 The map bridge runs only in the top game frame. It observes public Google Maps `Map`, Leaflet `map`, and MapLibre/Mapbox `Map` creation, registers their DOM containers, and later triggers their public guessing-map click event using the **model's** anchor. It never reads `StreetViewPanorama`, iframe URLs, game stores, intercepted requests/responses, or answer coordinates. It does not call game submission APIs. Submit and next actions use visible page controls.
 
 The bridge changes map constructor references while retaining their prototypes and static inheritance. This needs live compatibility testing; games can alter their initialization or UI. Unrecognized or ambiguous maps stop the controller. Disable the extension and refresh to remove the hooks. No hidden-state fallback is implemented.
 
-The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Camera rotation and multi-direction aggregation are not implemented in this companion build.
+The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Four-view play is opt-in and has been rehearsed in Search/OpenGuessr. Shared-game and GeoGuessr camera compatibility still require a live rehearsal.
 
 ## Checks
 

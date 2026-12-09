@@ -44,6 +44,46 @@ class CompanionProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'dimensions differ'):
             predict_frame(FakePredictor(),self.frame(viewport={'width':800,'height':300}))
 
+    def test_multiple_crops_reach_one_fused_inference(self):
+        class Model:
+            def predict_views(self, images):
+                self.colors=[image.getpixel((0,0)) for image in images]
+                return {'view_count':len(images),'predictions':[]}
+        first=self.frame()
+        with Image.new('RGB',(800,600),'blue') as image:
+            raw=io.BytesIO();image.save(raw,format='PNG')
+        second=self.frame(frame=base64.b64encode(raw.getvalue()).decode())
+        model=Model();result=predict_frame(model,{'frames':[first,second]})
+        self.assertEqual(model.colors,[(0,128,0),(0,0,255)])
+        self.assertEqual(len(result['captures']),2)
+        self.assertEqual(len(result['view_previews']),2)
+
+    def test_bad_later_view_or_unchanged_camera_never_reaches_model(self):
+        model=FakePredictor()
+        for frames in [[self.frame(),self.frame(crop={'x':-1,'y':0,'width':200,'height':200})],
+                       [self.frame(),self.frame()], [self.frame()]*5, [{'frame':123}]]:
+            with self.assertRaises(ValueError):predict_frame(model,{'frames':frames})
+        self.assertEqual(model.count,0)
+
+    def test_fusion_preserves_first_view_result_for_a_matched_comparison(self):
+        import threading
+        import torch
+        from predict import Predictor
+        model=object.__new__(Predictor)
+        model.lock=threading.Lock();model.device=torch.device('cpu')
+        model.transform=lambda image:torch.zeros(1)
+        model.encoder=lambda pixels:torch.zeros((len(pixels),512))
+        model.mean=torch.zeros(512);model.std=torch.ones(512)
+        model.classifier=lambda features:torch.tensor([[2.,0.],[0.,4.]])
+        model.countries=['US','JP'];model.anchors={'JP':{'latitude':35.,'longitude':139.}}
+        model.model_id='fixture'
+        with Image.new('RGB',(100,100),'red') as a, Image.new('RGB',(100,100),'blue') as b:
+            result=model.predict_views([a,b])
+        self.assertEqual(result['first_view_predictions'][0]['code'],'US')
+        self.assertEqual(result['predictions'][0]['code'],'JP')
+        self.assertAlmostEqual(result['predictions'][0]['probability'],.7310586,places=5)
+        self.assertEqual(result['view_count'],2)
+
     def test_pairing_token_is_local_and_stable(self):
         with tempfile.TemporaryDirectory() as root:
             token=pairing_token(root)

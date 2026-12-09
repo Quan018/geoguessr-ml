@@ -33,7 +33,7 @@ Window movement does not change tab capture coordinates. The controller recalcul
 
 The current checkpoint has 59.4% first-guess validation accuracy and 80.2% top-three accuracy across 96 countries/territories. These are held-out dataset results, not a live-game accuracy guarantee. Reserved test photographs remain unused.
 
-A correct country can still produce a large distance error: the pin is a country medoid, not a learned scene location. Softmax outputs are not calibrated confidence scores. Camera rotation and multi-direction aggregation are not implemented in the companion yet.
+A correct country can still produce a large distance error: the pin is a country medoid, not a learned scene location. Softmax outputs are not calibrated confidence scores. Opt-in four-view capture and score aggregation are implemented and rehearsed in Search/OpenGuessr. Use **Compare camera views** first, inspect its thumbnails, and then enable four-view play if desired. This requires the optional Google.com camera permission; the single-view model remains the default. An accuracy improvement has not yet been measured.
 
 Run logs record the checkpoint identifier, predictions before map input, crop dimensions, cropped-image hashes, and attempted controls. They omit tokens and raw screenshots. A logged result transition is not a parsed score or verified actual-country label.
 

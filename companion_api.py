@@ -5,6 +5,7 @@ pixels, not page metadata, determine the country. No game answer APIs are used.
 """
 import base64
 import hmac
+import hashlib
 import io
 import math
 import os
@@ -34,7 +35,7 @@ def authorized(expected, supplied):
     return bool(expected and isinstance(supplied,str) and hmac.compare_digest(expected.encode(),supplied.encode()))
 
 
-def predict_frame(predictor, data):
+def crop_frame(data):
     if not isinstance(data,dict) or not isinstance(data.get('frame'),str):
         raise ValueError('A captured tab frame is required.')
     viewport, region = data.get('viewport'), data.get('crop')
@@ -61,7 +62,39 @@ def predict_frame(predictor, data):
         box=(round(x*sx),round(y*sy),round((x+w)*sx),round((y+h)*sy))
         if box[2]-box[0]<100 or box[3]-box[1]<100:
             raise ValueError('Street crop is too small.')
-        with frame.crop(box).convert('RGB') as scene:
-            result=predictor.predict_views([scene])
-            result['capture']={'crop_pixels':list(box),'image_size':list(scene.size)}
-            return result
+        scene = frame.crop(box).convert('RGB')
+        return scene, {'crop_pixels':list(box),'image_size':list(scene.size)}
+
+
+def predict_frame(predictor, data):
+    """Validate every view before one fused inference; full tab frames are discarded."""
+    if not isinstance(data, dict):
+        raise ValueError('Captured views are required.')
+    frames = data.get('frames', [data])
+    if not isinstance(frames, list) or not 1 <= len(frames) <= 4:
+        raise ValueError('Provide between one and four captured views.')
+    if any(not isinstance(frame,dict) or not isinstance(frame.get('frame'),str) for frame in frames):
+        raise ValueError('Every captured view needs encoded image pixels.')
+    if sum(len(frame['frame']) for frame in frames) > 40*1024*1024:
+        raise ValueError('Combined captured frames exceed 40 MB encoded.')
+    scenes, captures = [], []
+    try:
+        for frame in frames:
+            scene, capture = crop_frame(frame)
+            scenes.append(scene); captures.append(capture)
+        hashes = [hashlib.sha256(scene.tobytes()).hexdigest() for scene in scenes]
+        if len(set(hashes)) != len(hashes):
+            raise ValueError('Camera views did not change. Stopped before prediction or map input.')
+        result = predictor.predict_views(scenes)
+        result['capture'] = captures[0]
+        result['captures'] = captures
+        if len(scenes) > 1:
+            result['view_previews'] = []
+            for scene in scenes:
+                with scene.copy() as preview:
+                    preview.thumbnail((256,160))
+                    payload = io.BytesIO(); preview.save(payload,format='JPEG',quality=75)
+                    result['view_previews'].append('data:image/jpeg;base64,'+base64.b64encode(payload.getvalue()).decode())
+        return result
+    finally:
+        for scene in scenes: scene.close()

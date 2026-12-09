@@ -36,3 +36,16 @@ document.getElementById("open").onclick = async () => {
     window.close();
   } catch {}
 };
+
+document.getElementById("camera").onclick = async () => {
+  try {
+    const allowed = await chrome.permissions.request({
+      origins: ["https://www.google.com/*", "https://google.com/*"],
+    });
+    status.textContent = allowed
+      ? "Camera access enabled. Open game controls, then Compare camera views."
+      : "Camera access was not enabled. Single-view mode remains available.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+};

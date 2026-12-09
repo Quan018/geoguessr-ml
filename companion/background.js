@@ -1,4 +1,4 @@
-importScripts("core.js");
+importScripts("core.js", "camera.js");
 const API = "http://127.0.0.1:8765",
   predictions = new Map(),
   busy = new Set(),
@@ -44,6 +44,63 @@ async function mapAction(tabId, kind, anchor) {
   if (!results?.[0]?.result) throw new Error("The game map did not answer.");
   return results[0].result;
 }
+async function cameraFrame(tabId) {
+  await active(tabId);
+  if (
+    !(await chrome.permissions.contains({
+      origins: ["https://www.google.com/*", "https://google.com/*"],
+    }))
+  )
+    throw new Error(
+      "Enable camera comparison from the extension popup first. Single-view mode still works.",
+    );
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: geoMlCameraControl,
+    args: ["probe"],
+  });
+  const matches = frames.filter((frame) => frame.result?.cameraReady);
+  if (matches.length !== 1)
+    throw new Error(
+      "Exactly one street camera with rotation controls is required.",
+    );
+  return matches[0].frameId;
+}
+async function turnCamera(tabId, frameId, direction) {
+  await active(tabId);
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] },
+    func: geoMlCameraControl,
+    args: [direction],
+  });
+  if (!results?.[0]?.result?.cameraTurnRequested)
+    throw new Error("Camera control disappeared. Stopped.");
+}
+async function checkRequest(tabId, nonce) {
+  await active(tabId);
+  if (requests.get(tabId) !== nonce) throw new Error("Stopped.");
+}
+async function settleCamera(tabId, nonce, milliseconds) {
+  const end = Date.now() + milliseconds;
+  while (Date.now() < end) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(150, end - Date.now())),
+    );
+    await checkRequest(tabId, nonce);
+  }
+}
+async function revealCapturePanel(tabId, view, total) {
+  await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [0] },
+    func: (view, total) => {
+      const controller = globalThis.__geoMlController;
+      if (controller?.captureComplete) controller.captureComplete(view, total);
+      else controller?.show?.();
+      return { panelVisible: true };
+    },
+    args: [view || 0, total || 0],
+  });
+}
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     if (sender.id !== chrome.runtime.id) throw new Error("Unknown sender.");
@@ -70,19 +127,43 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         throw new Error("Open a GeoGuessr or OpenGuessr round first.");
       let ready;
       try {
-        ready = await chrome.tabs.sendMessage(tab.id, { type: "show" });
+        ready = await chrome.tabs.sendMessage(
+          tab.id,
+          { type: "show" },
+          { frameId: 0 },
+        );
       } catch {}
       if (!ready?.controllerReady) {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           files: ["core.js", "content.js"],
         });
-        ready = await chrome.tabs.sendMessage(tab.id, { type: "show" });
-      }
-      if (!ready?.controllerReady)
-        throw new Error(
-          "The page controller did not load. Refresh the game and reopen the companion.",
+        ready = await chrome.tabs.sendMessage(
+          tab.id,
+          { type: "show" },
+          { frameId: 0 },
         );
+      }
+      if (!ready?.controllerReady) {
+        const diagnostic = await chrome.scripting.executeScript({
+          target: { tabId: tab.id, frameIds: [0] },
+          func: () => {
+            globalThis.__geoMlController?.show?.();
+            return {
+              controllerReady:
+                typeof globalThis.__geoMlController?.show === "function",
+              error: globalThis.__geoMlStartupError,
+              version: globalThis.__geoMlController?.version,
+              panel: !!document.getElementById("geo-ml-companion"),
+            };
+          },
+        });
+        ready = diagnostic?.[0]?.result;
+        if (!ready?.controllerReady)
+          throw new Error(
+            `Page controls did not load: ${ready?.error || JSON.stringify(ready)}. Refresh the game.`,
+          );
+      }
       return { ok: true };
     }
     if (!sender.tab || !GeoMlCore.supported(sender.tab.url))
@@ -95,6 +176,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     if (message.type === "map-info") return await mapAction(tabId, "info");
     if (message.type === "predict") {
+      const count = message.view_count ?? 1;
+      if (![1, 4].includes(count))
+        throw new Error("Choose one or four camera views.");
       if (busy.has(tabId)) throw new Error("A prediction is already running.");
       busy.add(tabId);
       predictions.delete(tabId);
@@ -102,23 +186,61 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       requests.set(tabId, nonce);
       try {
         const tab = await active(tabId);
-        const image = await chrome.tabs.captureVisibleTab(tab.windowId, {
-          format: "png",
-        });
-        await chrome.tabs.sendMessage(tabId, { type: "capture-complete" });
-        await active(tabId);
-        if (requests.get(tabId) !== nonce) throw new Error("Stopped.");
-        const result = await request("/companion/predict", {
-          frame: image.split(",")[1],
-          crop: message.crop,
-          viewport: message.viewport,
-        });
+        const frameId = count === 4 ? await cameraFrame(tabId) : null;
+        const frames = [];
+        let turns = 0;
+        for (let index = 0; index < count; index++) {
+          await checkRequest(tabId, nonce);
+          if (index) {
+            await turnCamera(tabId, frameId, "right");
+            turns++;
+            await settleCamera(tabId, nonce, 1000);
+            const currentMap = await mapAction(tabId, "info");
+            const preparedFrames = await chrome.scripting.executeScript({
+              target: { tabId, frameIds: [0] },
+              func: (map) => {
+                if (!globalThis.__geoMlController?.prepareCapture)
+                  throw new Error("Page capture guard is not available.");
+                return globalThis.__geoMlController.prepareCapture(map);
+              },
+              args: [currentMap],
+            });
+            const prepared = preparedFrames?.[0]?.result;
+            if (!prepared?.captureHidden)
+              throw new Error(
+                prepared?.error || "Scene capture guard did not answer.",
+              );
+            await settleCamera(tabId, nonce, 100);
+          }
+          const image = await chrome.tabs.captureVisibleTab(tab.windowId, {
+            format: count === 4 ? "jpeg" : "png",
+            quality: 90,
+          });
+          frames.push({
+            frame: image.split(",")[1],
+            crop: message.crop,
+            viewport: message.viewport,
+          });
+          await revealCapturePanel(tabId, index + 1, count);
+        }
+        // Reverse exactly the turns requested, without reading the camera heading.
+        for (let index = 0; index < turns; index++) {
+          await checkRequest(tabId, nonce);
+          await turnCamera(tabId, frameId, "left");
+          await settleCamera(tabId, nonce, 1000);
+        }
+        await checkRequest(tabId, nonce);
+        const result = await request(
+          "/companion/predict",
+          count === 1 ? frames[0] : { frames },
+        );
         await active(tabId);
         if (requests.get(tabId) !== nonce) throw new Error("Stopped.");
         const id = crypto.randomUUID();
         predictions.set(tabId, { id, result, created: Date.now() });
         return { id, ...result };
       } finally {
+        await revealCapturePanel(tabId).catch(() => {});
         busy.delete(tabId);
         requests.delete(tabId);
       }
