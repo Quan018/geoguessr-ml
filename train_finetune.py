@@ -107,6 +107,7 @@ def main():
     parser.add_argument('--encoder-lr', type=float, default=1e-5)
     parser.add_argument('--head-lr', type=float, default=1e-4)
     parser.add_argument('--class-weight-power', type=float, default=1.)
+    parser.add_argument('--expansion-plan', type=Path, help='Add only completed, geographically protected selections to training')
     args = parser.parse_args()
     if (not all(re.fullmatch(r'[A-Za-z0-9_-]+', name) for name in (args.run_name, args.reference_run))
             or args.batch_size < 1 or args.epochs < 1):
@@ -126,7 +127,18 @@ def main():
         raise ValueError('Baseline checkpoint and split do not match.')
     if saved['encoder_weights'] != MODEL_ID or saved['encoder'] not in {'clip-vit-base-patch32', 'clip-vit-base-patch32-finetuned'}:
         raise ValueError('Expected the CLIP baseline.')
-    if report['manifest_sha256'] != sha(DATA / 'manifest.jsonl'):
+    if args.expansion_plan:
+        from collect_full import load_selection_plan
+        from plan_expansion import expanded_training_report
+        plan = load_selection_plan(args.expansion_plan)
+        if plan['reference_run'] != args.reference_run:
+            raise ValueError('Expansion plan must use the selected fine-tuned reference.')
+        rows = [json.loads(line) for line in (DATA / 'manifest.jsonl').read_text().splitlines()]
+        report = expanded_training_report(report, rows, plan['selected'])
+        report['reference_split_sha256'] = sha(split_path)
+        report['manifest_sha256'] = sha(DATA / 'manifest.jsonl')
+        report['expansion_plan_sha256'] = sha(args.expansion_plan)
+    elif report['manifest_sha256'] != sha(DATA / 'manifest.jsonl'):
         raise ValueError('Dataset changed since the baseline. Review before fine-tuning.')
     train_rows, val_rows = report['splits']['train'], report['splits']['validation']
     id_sets = [{r['panoid'] for r in report['splits'][name]} for name in ('train', 'validation', 'test')]
@@ -190,7 +202,10 @@ def main():
     if any(abs(baseline[k] - saved['validation_metrics'][k]) > 0.002 for k in baseline):
         raise ValueError(f'Initial validation does not reproduce baseline: {baseline}. Review before training.')
     destination.mkdir()
-    (destination / 'data_splits.json').write_bytes(split_path.read_bytes())
+    if args.expansion_plan:
+        (destination / 'data_splits.json').write_text(json.dumps(report, indent=2))
+    else:
+        (destination / 'data_splits.json').write_bytes(split_path.read_bytes())
     config = {'reference_run': args.reference_run, 'reference_model_sha256': sha(model_path),
               'encoder_lr': args.encoder_lr, 'head_lr': args.head_lr,
               'class_weight_power': args.class_weight_power, 'batch_size': args.batch_size,
@@ -199,7 +214,9 @@ def main():
               'crop_settings': {'probability': 0.5, 'area_scale': [0.65, 1.0], 'aspect_ratio': [1., 1.],
                                 'output_size': 224, 'horizontal_flip': False} if args.augmentation == 'crop' else None,
               'validation_preprocessing': 'unchanged original center crop',
-              'batch_order_rng': 'independent seed 42', 'baseline': baseline}
+              'batch_order_rng': 'independent seed 42', 'baseline': baseline,
+              'expansion_plan_sha256': sha(args.expansion_plan) if args.expansion_plan else None,
+              'training_images': len(train_rows), 'validation_images': len(val_rows)}
     (destination / 'experiment.json').write_text(json.dumps(config, indent=2))
     history = [{'epoch': 0, **baseline}]
     best, stale = baseline['macro_recall'], 0
@@ -207,6 +224,7 @@ def main():
     def checkpoint(epoch, metrics):
         payload = dict(saved)
         payload.update(encoder='clip-vit-base-patch32-finetuned', best_epoch=epoch,
+                       split_sha256=sha(destination / 'data_splits.json'),
                        validation_metrics=metrics,
                        classifier_state={n: p.detach().cpu().clone() for n, p in head.state_dict().items()},
                        encoder_trainable_state={n: p.detach().cpu().clone() for n, p in encoder.named_parameters() if p.requires_grad})

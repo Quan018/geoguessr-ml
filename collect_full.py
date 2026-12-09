@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import io
 import json
+from pathlib import Path
 import signal
 import sys
 import urllib.parse
@@ -147,6 +148,9 @@ def fetch_selected_image(selection, stopped):
     for key in METADATA_COLUMNS:
         if row.get(key) != selection[key]:
             raise ValueError(f"Dataset ordering/revision mismatch in {key}; no image was saved for this row.")
+    for key in ("latitude", "longitude"):
+        if key in selection and abs(float(row[key]) - float(selection[key])) > 1e-8:
+            raise ValueError("Selected coordinates changed; no image was saved for this row.")
     record, payload = prepare_image(row)
     record["collection_method"] = "full_metadata_then_row_lookup"
     record["source_row_idx"] = selection["row_idx"]
@@ -177,8 +181,9 @@ def collect(args):
     added, errors = 0, []
     plan = None
     try:
-        plan = metadata_plan(directory, countries, counts, seen, args.target,
-                             lambda: stop, args.refresh_plan)
+        plan = (load_selection_plan(args.selection_plan) if getattr(args, "selection_plan", None)
+                else metadata_plan(directory, countries, counts, seen, args.target,
+                                   lambda: stop, args.refresh_plan))
         if stop:
             print("Metadata scan stopped. Rerunning may restart the metadata scan; no saved photos are lost.")
             return 130
@@ -192,7 +197,8 @@ def collect(args):
         # Fetch the countries in the requested order, so missing-country coverage
         # (JO/LU in this experiment) improves before we add more common examples.
         priority = {country: i for i, country in enumerate(countries)}
-        pending.sort(key=lambda item: (priority[item["country_code"]], item["row_idx"]))
+        if not getattr(args, "selection_plan", None):
+            pending.sort(key=lambda item: (priority[item["country_code"]], item["row_idx"]))
         pending = pending[:args.max_new]
         print(f"Downloading up to {len(pending):,} selected images. Existing files, models, and splits stay intact.", flush=True)
         print(f"Requests are spaced by at least {args.request_interval:g}s; service-requested cooldowns are automatic.", flush=True)
@@ -243,6 +249,8 @@ def collect(args):
                   "metadata_rows_scanned": plan["rows_scanned"] if plan else None,
                   "plan_only": args.plan_only}
         report_name = "full_collection_plan_preview.json" if args.plan_only else "full_collection_report.json"
+        if getattr(args, "selection_plan", None):
+            report_name = "expansion_collection_plan_preview.json" if args.plan_only else "expansion_collection_report.json"
         save_json(directory / report_name, report)
         print(f"\nNew images saved: {added}")
         for country in countries:
@@ -250,6 +258,27 @@ def collect(args):
         print("Current classifiers and saved evaluation splits were not modified.")
         print("Do not rerun the old trainers yet; we will prepare a separate expanded experiment.")
     return 1 if errors else (130 if stop else 0)
+
+
+def load_selection_plan(path):
+    """Accept a pinned, protected expansion plan; never rebuild it implicitly."""
+    plan = json.loads(Path(path).read_text())
+    if plan.get("source") != SOURCE or not plan.get("complete") or not plan.get("source_revision"):
+        raise ValueError("Expected a completed selection plan for the current source.")
+    reference_run = plan.get("reference_run", "")
+    if not reference_run or Path(reference_run).name != reference_run:
+        raise ValueError("Selection plan needs a protected reference run.")
+    reference = ROOT / "artifacts" / reference_run
+    for filename, field in (("data_splits.json", "reference_split_sha256"),
+                            ("country_classifier.pt", "reference_model_sha256")):
+        if hashlib.sha256((reference / filename).read_bytes()).hexdigest() != plan.get(field):
+            raise ValueError("The protected reference changed; rebuild the selection plan.")
+    selected = plan.get("selected", [])
+    if len({r["panoid"] for r in selected}) != len(selected):
+        raise ValueError("Selection plan contains duplicate panorama IDs.")
+    if any(r["country_code"] not in plan["countries"] for r in selected):
+        raise ValueError("Selection plan contains an unexpected country.")
+    return plan
 
 
 def main():
@@ -263,7 +292,13 @@ def main():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--request-interval", type=float, default=4.0, help="Minimum gap in seconds between all row and image requests")
     parser.add_argument("--refresh-plan", action="store_true", help="Rebuild a completed metadata selection")
+    parser.add_argument("--selection-plan", type=Path, help="Use a protected plan from plan_expansion.py in its balanced order")
     args = parser.parse_args()
+    if args.selection_plan:
+        if args.all_targets or args.refresh_plan:
+            parser.error("A protected selection plan cannot be combined with --all-targets or --refresh-plan.")
+        plan = load_selection_plan(args.selection_plan)
+        args.countries, args.target = plan["countries"], plan["target"]
     if args.all_targets:
         reference = json.loads((ROOT / "geoguessr_targets.json").read_text())
         args.countries = [entry["code"] for entry in reference["countries"]]
