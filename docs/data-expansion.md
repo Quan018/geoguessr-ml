@@ -83,3 +83,34 @@ All 2,000 planned photographs downloaded successfully. Preparation checks passed
 Early stopping triggered after three epochs without improvement in average country recall. The saved candidate retained epoch zero, so it contains the reference model's learned parameters. The current demo selection stayed unchanged. The modest top-three gain during training did not accompany an improvement in first-guess accuracy or average country recall.
 
 This controlled warm-start attempt did not produce a better replacement. It does not isolate data quantity from the changed class balance, learning rates, or early-stopping schedule. Further experiments should distinguish classifier adaptation from encoder updates before committing to a larger collection. Validation has been reused for development and model selection; these results are not final test estimates. Reserved test photographs remain unevaluated.
+
+## Fixed-encoder classifier adaptation
+
+```sh
+python train_frozen_head.py \
+  --expansion-plan .local-demo/expansion/selection.json \
+  --run-name clip_frozen_head_expansion_2000
+
+python compare_validation.py \
+  --reference-run clip_small_updates_lr1e6_w1 \
+  --candidate-run clip_frozen_head_expansion_2000 \
+  --target-countries FR US SE PL ES DE PT IT
+```
+
+This restores the current fine-tuned vision encoder and freezes every vision parameter. It extracts only training and validation features, fingerprints the exact input bytes and reference checkpoint, and verifies that the original classifier reproduces the saved validation baseline. The classifier starts from its reference weights with unchanged feature normalization. AdamW uses learning rate `1e-4`, weight decay `0.1`, batch size 128, inverse-frequency class weights, and seed 42. Training runs for at most 40 epochs with eight-epoch patience on validation average country recall; epoch zero competes as the fallback. The saved checkpoint is checked for unchanged encoder tensors and the reference files are checked for changes. No demo selection is changed automatically.
+
+The December 9 run completed eight classifier epochs after extracting 17,345 training/validation feature vectors on MPS. The baseline reproduced successfully and the saved encoder tensors remained unchanged.
+
+| Epoch | First guess | Top three | Average country recall |
+| --- | ---: | ---: | ---: |
+| 0, retained reference | 59.38% | 80.24% | 59.46% |
+| 1 | 58.93% | 80.87% | 58.36% |
+| 2 | 59.11% | 80.78% | 58.05% |
+| 3 | 59.11% | 80.60% | 58.09% |
+| 4 | 59.11% | 80.78% | 57.60% |
+| 5 | 59.11% | 80.60% | 57.52% |
+| 6 | 59.38% | 81.06% | 58.13% |
+| 7 | 59.47% | 80.60% | 58.21% |
+| 8 | 59.47% | 80.42% | 58.08% |
+
+No updated epoch beat the reference on the preselected average-recall criterion, so the saved model retained epoch zero. The highest first-guess result represents one additional correct validation image out of 1,098, accompanied by lower average country recall. These reused validation results do not establish a generalization improvement. The current demo selection stayed unchanged, and reserved test photographs remained unevaluated. Only the selected checkpoint is saved; intermediate epoch metrics do not imply that those epoch weights are available for deployment.
