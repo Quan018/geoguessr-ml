@@ -242,7 +242,9 @@ def main():
             "reference_model_sha256": audit["signature"]["model_sha256"],
             "manifest_sha256": digest(manifest), "quotas": quotas,
             "selection_method": "validation-error priority; one location per 0.1-degree cell; heldout cells and 1km buffer excluded"}
-    (output / "selection.json").write_text(json.dumps(plan, indent=2))
+    temporary = output / "selection.tmp"
+    temporary.write_text(json.dumps(plan, indent=2))
+    temporary.replace(output / "selection.json")
     print(f"Plan saved: {output / 'selection.json'} | {len(selected):,} new images | about {len(selected)*8/3600:.1f} hours of request pacing, plus network and cooldowns.", flush=True)
 
 

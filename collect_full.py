@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import signal
 import sys
+import time
 import urllib.parse
 
 from PIL import Image
@@ -262,7 +263,16 @@ def collect(args):
 
 def load_selection_plan(path):
     """Accept a pinned, protected expansion plan; never rebuild it implicitly."""
-    plan = json.loads(Path(path).read_text())
+    # Older planners wrote directly to the final name. Allow an in-flight write
+    # to finish; new planners publish the complete plan atomically.
+    for attempt in range(3):
+        try:
+            plan = json.loads(Path(path).read_text())
+            break
+        except json.JSONDecodeError:
+            if attempt == 2:
+                raise
+            time.sleep(0.2)
     if plan.get("source") != SOURCE or not plan.get("complete") or not plan.get("source_revision"):
         raise ValueError("Expected a completed selection plan for the current source.")
     reference_run = plan.get("reference_run", "")
