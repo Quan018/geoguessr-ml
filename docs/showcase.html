@@ -18,29 +18,30 @@ h1{font-size:clamp(46px,7vw,76px);line-height:1.04;letter-spacing:-4px;margin:24
   <p class="intro">GeoGuessr ML captures a street scene, predicts its country, and places a guess in the game. Make your prediction first, then see how the model compares.</p>
   <div class="metrics">
     <div class="metric"><span class="number">96</span><p>Supported countries<br>and territories</p></div>
-    <div class="metric"><span class="number">59.4%</span><p>First-guess accuracy<br>on development validation</p></div>
-    <div class="metric"><span class="number">80.2%</span><p>Correct country in top three<br>on development validation</p></div>
+    <div class="metric"><span class="number">68.1%</span><p>First-guess accuracy<br>on development validation</p></div>
+    <div class="metric"><span class="number">87.4%</span><p>Correct country in top three<br>on development validation</p></div>
   </div>
-  <p class="caption">1,098 geographically separated validation images. Model selection used this set. The 1,104 reserved test images remain unevaluated. These figures do not represent guaranteed live-game accuracy.</p>
+  <p class="caption">Project classifier + published StreetCLIP, equal fusion. 1,098 development validation images; model selection used this set. StreetCLIP pretraining overlap is unknown. The 1,104 reserved test images remain unevaluated. These figures do not represent guaranteed live-game accuracy.</p>
   <div class="columns">
     <div>
       <h2>From pixels to a guess</h2>
       <ol>
         <li><strong>Capture the street</strong>The companion crops the visible scene and excludes the guessing map and its own controls.</li>
-        <li><strong>Recognize visual patterns</strong>A pretrained CLIP ViT-B/32 encoder extracts image features. A trained classifier predicts the country; partial fine-tuning adapts the final vision layers.</li>
+        <li><strong>Recognize visual patterns</strong>A project-trained CLIP classifier and the published StreetCLIP geolocation model each score the same image. Their country probabilities are averaged with equal weights.</li>
         <li><strong>Place and submit</strong>A representative training location supplies the country pin. The companion uses the game's visible controls to submit.</li>
       </ol>
     </div>
     <div class="card">
       <h2>What the project explores</h2>
       <p><strong>Transfer learning:</strong> adapting a pretrained image model using 14,247 training images instead of training a vision system from scratch.</p>
+      <p><strong>Complementary models:</strong> combining the project classifier with StreetCLIP improved first-guess validation accuracy from 59.4% to 68.1%. The specialist is an attributed third-party model.</p>
       <p><strong>More views:</strong> optional camera rotation gathers four orientations. It can help or hurt; a small live pilot has not established an accuracy advantage.</p>
       <p><strong>Honest limits:</strong> a correct country can still mean a distant pin. Model scores are not calibrated certainty, and unsupported countries are forced into one of the 96 labels.</p>
     </div>
   </div>
   <div class="foot">
     <div><div class="identity">Jerry Pan</div>University of Michigan · Michigan Hackers ML<br><a href="https://github.com/Quan018/geoguessr-ml">github.com/Quan018/geoguessr-ml</a></div>
-    <div class="muted">Training source: World StreetView 500k, Josef Bednar.<br>Pretrained encoder: OpenAI CLIP.<br>Independent educational project. Not affiliated with GeoGuessr.</div>
+    <div class="muted">Training source: World StreetView 500k, Josef Bednar.<br>Pretrained models: OpenAI CLIP; StreetCLIP, Haas et al. (CC BY-NC 4.0).<br>Independent educational project. Not affiliated with GeoGuessr.</div>
   </div>
 </main>
 </html>

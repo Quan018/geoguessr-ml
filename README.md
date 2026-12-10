@@ -1,6 +1,6 @@
 # GeoGuessr ML
 
-A visual geolocation project by Jerry Pan for the Michigan Hackers Machine Learning subteam. It predicts a country from street-level imagery using CLIP ViT-B/32 and a trained classification head, with partial fine-tuning of the vision encoder.
+A visual geolocation project by Jerry Pan for the Michigan Hackers Machine Learning subteam. It predicts a country from street-level imagery using a trained CLIP classifier, with an optional ensemble that combines it with the published StreetCLIP geolocation model.
 
 The project includes a local prediction interface, protected geographic evaluation splits, reproducible training experiments, and a browser companion for automatic capture and guessing-map input. It is independent of GeoGuessr.
 
@@ -10,9 +10,10 @@ The project includes a local prediction interface, protected geographic evaluati
 | ------------------------------------------ | ----------------------: | ---------------------: | -------------------: | ---------------------: |
 | Frozen CLIP, expanded training data        |                      96 |                  58.7% |                79.4% |                  58.2% |
 | Partial fine-tuning, smaller updates       |                      96 |              **59.4%** |            **80.2%** |                  59.5% |
-| Partial fine-tuning with crop augmentation |                      96 |                  58.6% |                79.9% |              **60.5%** |
+| Partial fine-tuning with crop augmentation |                      96 |                  58.6% |                79.9% |                  60.5% |
+| Project classifier + published StreetCLIP, equal fusion | 96 | **68.1%** | **87.4%** | **67.7%** |
 
-These runs use the same 14,247 training and 1,098 validation images. Checkpoints are selected by validation average country recall; the demo currently uses the fine-tuned model with higher first-guess accuracy. The 1,104 reserved test images have not been evaluated. These are development validation results, not independent test or live-gameplay accuracy claims.
+These runs use the same 14,247 training and 1,098 validation images. Checkpoints are selected by validation average country recall; the original release uses the fine-tuned model with higher first-guess accuracy among the project-only models. The local showcase now uses the evaluated equal-weight fusion. StreetCLIP pretraining imagery is unreleased, so upstream overlap with this validation source cannot be excluded. See the [fixed comparison and attribution](docs/streetclip-comparison.md). The 1,104 reserved test images have not been evaluated. These are development validation results, not independent test or live-gameplay accuracy claims.
 
 Geographic cells of 0.1 degrees, a one-kilometre cross-split buffer, panorama deduplication, and duplicate-image filtering reduce train/evaluation overlap. This does not eliminate all source or geographic bias. Some countries have very small validation samples.
 
@@ -32,7 +33,7 @@ Windows activation: `.venv\Scripts\activate`. The interface runs at `http://127.
 
 The selected checkpoint is `artifacts/clip_small_updates_lr1e6_w1/country_classifier.pt`. The previous frozen model remains available with `--encoder expanded200`. CLI inference: `python predict.py --encoder finetuned --image scene.jpg`.
 
-Multiple-view inference averages logits across actual camera views before softmax. It is experimental; the small, partially labeled [live pilot](docs/live-camera-pilot.md) does not establish an accuracy advantage. It is distinct from cropping one screenshot or augmenting training images.
+Project-only multiple-view inference averages logits across actual camera views before softmax. The fusion applies this rule within each member and then averages their probabilities. It is experimental; the small, partially labeled [live pilot](docs/live-camera-pilot.md) does not establish an accuracy advantage. It is distinct from cropping one screenshot or augmenting training images.
 
 ## Automatic gameplay companion
 
@@ -41,6 +42,8 @@ The [browser companion](companion/README.md) captures the active game tab, crops
 ```sh
 python predict.py --encoder finetuned --companion --no-open
 ```
+
+For the prepared local showcase, use `--encoder fusion` in place of `--encoder finetuned`. Fusion requires the local comparison artifacts produced by `evaluate_ensemble.py` and `evaluate_streetclip.py`; the public release downloader installs the original project checkpoint only. Restarting with `--encoder finetuned` restores that model.
 
 Install the unpacked `companion` folder, pair it with the local server, and open the game controls. **Play one round** submits one prediction. **Start five rounds** is bounded to five submissions; shared games wait for host transitions. Singleplayer practice can optionally advance its own result screens. **Stop** cancels pending capture and placement. The panel hides during capture, and street-only previews make the model input inspectable.
 
@@ -95,5 +98,7 @@ Model binaries, image data, exact local split manifests, caches, browser profile
 ## Attribution and usage
 
 Training source: [World StreetView 500k](https://huggingface.co/datasets/josefbednar/world-streetview-500k), Josef Bednar. The dataset publisher describes non-commercial educational/academic use under CC BY-NC 4.0; underlying imagery rights remain with the original providers. Consult the dataset card before obtaining or redistributing imagery or derived data. Do not apply a source-code license to third-party data or model weights by implication.
+
+Optional geolocation specialist: [StreetCLIP](https://huggingface.co/geolocal/StreetCLIP), by Lukas Haas, Silas Alberti, and Michal Skreta, pinned to revision `e3561ba2ad9bf14c9efd6b0092607b8497efbfea`, licensed CC BY-NC 4.0 by its authors. It supplies pretrained zero-shot scores in the fusion; it was not trained by this project.
 
 Pretrained encoder: [OpenAI CLIP](https://github.com/openai/CLIP), loaded through Hugging Face Transformers. Browser automation uses [Playwright](https://playwright.dev/python/). Each upstream dependency, pretrained model, and dataset retains its own terms. No GeoGuessr credentials or game sessions are required or stored in source control.

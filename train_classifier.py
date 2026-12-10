@@ -162,7 +162,7 @@ def evaluate(classifier, features, labels, number_of_countries):
 
 
 def train(args, report, feature_extractor=None, encoder_name="resnet18",
-          encoder_weights="IMAGENET1K_V1", run_prefix=""):
+          encoder_weights="IMAGENET1K_V1", run_prefix="", encoder_revision=None):
     countries = report["countries"]
     if len(countries) < 2:
         raise ValueError("Not enough supported countries to train.")
@@ -172,6 +172,8 @@ def train(args, report, feature_extractor=None, encoder_name="resnet18",
     validation_rows = report["splits"]["validation"]
     records = training_rows + validation_rows
     features = (feature_extractor or extract_features)(records, args.batch_size)
+    if features.ndim != 2 or features.shape[0] != len(records) or not torch.isfinite(features).all():
+        raise ValueError("Expected finite feature vectors aligned with training and validation rows.")
     label_map = {country: i for i, country in enumerate(countries)}
     labels = torch.tensor([label_map[r["country_code"]] for r in records])
     number_training = len(training_rows)
@@ -181,7 +183,7 @@ def train(args, report, feature_extractor=None, encoder_name="resnet18",
     mean = x_train.mean(dim=0)
     std = x_train.std(dim=0).clamp_min(1e-6)
     x_train, x_val = (x_train - mean) / std, (x_val - mean) / std
-    classifier = nn.Linear(512, len(countries))
+    classifier = nn.Linear(features.shape[1], len(countries))
     counts = torch.bincount(y_train, minlength=len(countries)).float()
     class_weights = counts.sum() / (len(countries) * counts)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
@@ -210,6 +212,7 @@ def train(args, report, feature_extractor=None, encoder_name="resnet18",
             best_recall, stale = metrics["macro_recall"], 0
             torch.save({
                 "encoder": encoder_name, "encoder_weights": encoder_weights,
+                "encoder_revision": encoder_revision, "feature_dimension": features.shape[1],
                 "classifier_state": classifier.state_dict(), "countries": countries,
                 "feature_mean": mean, "feature_std": std,
                 "best_epoch": epoch, "validation_metrics": metrics,

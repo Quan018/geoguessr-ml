@@ -87,3 +87,11 @@ The rehearsal exposed a finish-state issue: the five-round controller kept waiti
 The panel now prioritizes Play one round and Stop. Camera tools, experimental options, and log export are grouped under Tools and settings. Street previews are expandable, and completed five-round runs have an explicit finished status. The updated panel completed a prediction-only check and an automatic submission before the shared-room test. The trained checkpoint remains unchanged.
 
 After loading 0.3.3, a further five-round singleplayer run completed and displayed **Finished 5 rounds**. Its export contains five predictions, map requests, submissions, and observed transitions, plus four practice advances. Controls were stopped and both optional modes were reset to off afterward. **26 JavaScript tests passed**, including the new finish-state and stale-output regression checks. Python inference code was unchanged from the preceding 46-test pass. The project display page was visually reviewed in Search.
+
+The user subsequently reported playing against the AI from a phone in the prepared OpenGuessr room and confirmed that the AI played its own game. This adds a real visitor-device rehearsal to the two-browser integration check. It does not supply a measured country-accuracy rate or establish GeoGuessr.com compatibility.
+
+### December 10: fusion runtime integration
+
+After the user-reported phone-versus-laptop game, the local inference service was explicitly restarted with `--encoder fusion`. A single-view OpenGuessr attempt recorded model ID `37b19e754fbe5c8407b9cb7671c75adcda3077735cd59634d9c2b0ed39554e74`, captured a 1701 × 1266 street crop, predicted Italy at 24.0%, requested its training-location country anchor, clicked Guess, and observed a result transition. The public result screen exposed Continue. This confirms integration, not accuracy; no verified country label is assigned to that attempt here. Four-view and practice advancement remained off.
+
+The same runtime matched cached fixed-fusion probabilities on all 32 checked validation images (maximum error 0.00000048). Median inference was 0.443 seconds; 95th percentile was 0.479 seconds on MPS, excluding capture/network overhead, with a concurrent frozen-feature extraction job. See [the model comparison](streetclip-comparison.md) for attribution and the upstream-overlap limitation.

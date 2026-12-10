@@ -15,8 +15,10 @@ GeoGuessr login works in Search, but private-group gameplay has not been rehears
 From the project directory with the virtual environment active:
 
 ```sh
-python predict.py --encoder finetuned --companion --no-open
+python predict.py --encoder fusion --companion --no-open
 ```
+
+The prepared local showcase uses fixed equal fusion of the project classifier and published StreetCLIP. The original project-only fallback is `--encoder finetuned`; the public model downloader installs that original checkpoint only.
 
 Keep Rex running. The model stays on the Mac and uses MPS when available. Copy the private pairing token into the companion popup and press Enter. Open the game controls from the extension toolbar. Installation and pairing steps are in [the companion guide](companion/README.md).
 
@@ -33,7 +35,7 @@ Window movement does not change tab capture coordinates. The controller recalcul
 
 ## What the results mean
 
-The current checkpoint has 59.4% first-guess validation accuracy and 80.2% top-three accuracy across 96 countries/territories. These are held-out dataset results, not a live-game accuracy guarantee. Reserved test photographs remain unused.
+The local fusion has 68.1% first-guess development validation accuracy and 87.4% top-three accuracy across 96 countries/territories. The original project classifier has 59.4% and 80.2%. These are development results, not a live-game guarantee. Unknown overlap with published StreetCLIP pretraining imagery limits their interpretation; reserved test photographs remain unused. See [the comparison](docs/streetclip-comparison.md).
 
 A correct country can still produce a large distance error: the pin is a country medoid, not a learned scene location. Softmax outputs are not calibrated confidence scores. Opt-in four-view capture and score aggregation are implemented and rehearsed in Search/OpenGuessr. Use **Compare camera views** first, inspect its thumbnails, and then enable four-view play if desired. This requires the optional Google.com camera permission; the single-view model remains the default. A [20-round live pilot](docs/live-camera-pilot.md) had 16 verified country labels: first-view accuracy was 7/16 and four-view accuracy was 8/16, with lower four-view top-three accuracy. This small, partially labeled pilot does not establish an accuracy improvement.
 
