@@ -6,6 +6,8 @@ The AI joins one game seat on the model laptop. A visitor plays from a second la
 
 Use the [browser companion](companion/README.md) in Search with OpenGuessr. A live rehearsal completed eight automatic submissions, including a five-round practice run and another submission after resizing the browser. No desktop rectangle selection or map calibration was needed. See [rehearsal evidence](docs/companion-rehearsal.md).
 
+The December 10 laptop-display rehearsal also completed a four-view submission and five automatic single-view practice rounds after a loading-frame guard update. Captured street crops were 1701 × 1266 pixels, with no calibration. Both optional checkboxes were reset to off and the controller was stopped afterward. This verifies that configuration; it is not a new accuracy benchmark.
+
 GeoGuessr login works in Search, but private-group gameplay has not been rehearsed. The current account's hosting screen requires Pro; a Pro host can invite other players. OpenGuessr is the current rehearsal platform. Other browsers remain unverified.
 
 ## Start the model
@@ -39,7 +41,7 @@ Run logs record the checkpoint identifier, predictions before map input, crop di
 
 Use the [paired live-evaluation protocol](docs/live-evaluation.md) to compare first-view and four-view country accuracy on fresh rounds. `evaluate_live.py` joins locked predictions to manually verified post-round country labels, reports missing labels and controller errors, and prevents overlapping exports from inflating the scene count.
 
-The companion retries near-black loading frames before prediction, up to five captures per orientation. If the street remains blank, it stops before placing or submitting a guess. This guard addresses an observed loading-frame failure; it does not establish whether four-view mode is more accurate. Check the captured thumbnails during rehearsal.
+The companion retries near-black and dark blue loading frames before prediction, up to five captures per orientation. If the street remains blank, it stops before placing or submitting a guess. This guard addresses observed loading-frame failures; it does not establish whether four-view mode is more accurate. Captured thumbnails are available for both single-view and four-view predictions. Check them during rehearsal.
 
 ## Fallback and earlier prototypes
 

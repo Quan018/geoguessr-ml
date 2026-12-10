@@ -24,8 +24,8 @@ Checkpoint identifier: `d9b10c2e601115f7ef6853a083c4583650ccc7f355f5dda90f9853cf
 ## Still unverified
 
 - GeoGuessr private-group controls and shared-game round transitions.
-- Other browsers, external displays, and a separate change of macOS display resolution.
-- End-to-end live Stop during a slow prediction; the cancellation race is covered by unit checks.
+- Other browsers and arbitrary display configurations. The specific laptop-display check is recorded below.
+- End-to-end live Stop during a slow model inference; live Stop during camera capture was subsequently verified, and the inference cancellation race is covered by unit checks.
 
 The native resize and zoom checks establish those observed cases, not universal layout compatibility. Headless integration fixtures were not run because test Chromium could not launch in the restricted shell.
 
@@ -57,3 +57,21 @@ This is a narrow guard for the observed black loading frame. It does not detect 
 Checks: **23 JavaScript checks and 44 Python checks passed**, with three optional browser fixtures skipped. New checks cover black frames with navigation arrows, a readiness request without inference, bounded retry, persistent failure, and Stop during retry. Live verification of the updated build and a fresh paired benchmark are separate steps; the trained checkpoint remains unchanged.
 
 The updated capture checks were subsequently exercised in a [20-round paired live pilot](live-camera-pilot.md), followed by a canceled camera capture and five automatic single-view rounds. The report records the measured country results, four unresolved labels, observed crop dimensions, and remaining display/shared-game verification limits. The current model and single-view default were retained.
+
+## Laptop-display rehearsal — December 10, 2026
+
+The user switched from an external-monitor setup to the laptop display. Search/OpenGuessr automatically recalculated the street crop to **1701 × 1266 pixels**, without rectangle selection or map calibration.
+
+An initial single-view submission completed, but a subsequent four-view comparison exposed another loading-frame variant: a dark blue canvas with a small compass in the first thumbnail. The other three thumbnails showed the street. The earlier threshold did not reject that dark blue frame. These diagnostic predictions are retained locally and are not an accuracy benchmark.
+
+The local service's readiness guard now rejects crops when at least 98% of sampled pixels have every RGB channel at most **40**, broadening the earlier threshold of 12. Bounded retries and Stop behavior are unchanged. Single-view predictions now include a street-only thumbnail as well. A real scene that is almost entirely dark can also be rejected; this guard does not detect every partially rendered or blurred image.
+
+After restarting the local MPS service with the same checkpoint:
+
+- A prediction-only check showed a rendered street crop with no companion panel or guessing map.
+- One four-view automatic submission completed with four rendered street thumbnails and an observed result transition.
+- Five automatic single-view practice rounds completed with **five locked predictions, five map requests, five submissions, five observed result transitions, and four practice advances**.
+- All accepted captures in that post-update run passed on their first attempt. Dark blue rejection is covered by a synthetic JPEG regression case; a live retry was not needed in that run.
+- The controller was stopped, and both four-view play and practice advancement were unchecked afterward.
+
+Checks: **46 Python tests passed**, with three optional synthetic browser fixtures skipped. Regression checks cover the dark blue loading canvas with a compass, a dark scene containing visible content, and a single-view preview containing only the validated crop. No trained weights, validation metrics, or reserved test photographs changed. Raw event exports remain local. GeoGuessr private-group controls and shared-game transitions still need rehearsal.

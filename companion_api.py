@@ -90,23 +90,22 @@ def predict_frame(predictor, data):
         result = predictor.predict_views(scenes)
         result['capture'] = captures[0]
         result['captures'] = captures
-        if len(scenes) > 1:
-            result['view_previews'] = []
-            for scene in scenes:
-                with scene.copy() as preview:
-                    preview.thumbnail((256,160))
-                    payload = io.BytesIO(); preview.save(payload,format='JPEG',quality=75)
-                    result['view_previews'].append('data:image/jpeg;base64,'+base64.b64encode(payload.getvalue()).decode())
+        result['view_previews'] = []
+        for scene in scenes:
+            with scene.copy() as preview:
+                preview.thumbnail((256,160))
+                payload = io.BytesIO(); preview.save(payload,format='JPEG',quality=75)
+                result['view_previews'].append('data:image/jpeg;base64,'+base64.b64encode(payload.getvalue()).decode())
         return result
     finally:
         for scene in scenes: scene.close()
 
 
 def scene_readiness(scene):
-    """Catch observed black loading frames, including frames with white arrows."""
+    """Catch black and dark blue loading frames with small navigation overlays."""
     with scene.resize((128, 128)) as sample:
         pixels = sample.tobytes()
-        black = sum(max(pixels[i:i+3]) <= 12 for i in range(0, len(pixels), 3)) / (128 * 128)
+        black = sum(max(pixels[i:i+3]) <= 40 for i in range(0, len(pixels), 3)) / (128 * 128)
     return {'ready': black < 0.98, 'near_black_fraction': black}
 
 

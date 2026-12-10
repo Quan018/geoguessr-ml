@@ -30,6 +30,32 @@ class CompanionProtocolTests(unittest.TestCase):
         self.assertEqual(model.size,(400,400))
         self.assertEqual(model.colors,[(160000,(0,128,0))])
         self.assertEqual(result['capture']['crop_pixels'],[200,100,600,500])
+        self.assertEqual(len(result['view_previews']),1)
+        preview=Image.open(io.BytesIO(base64.b64decode(result['view_previews'][0].split(',')[1])))
+        self.assertEqual(preview.size,(160,160))
+        self.assertAlmostEqual(preview.getpixel((80,80))[1],128,delta=2)
+
+    def test_dark_blue_loading_frame_with_compass_never_reaches_model(self):
+        from companion_api import check_frame
+        from PIL import ImageDraw
+        # Laptop rehearsal showed a dark blue canvas and a small compass,
+        # rather than an RGB-black frame. JPEG adds small color variations.
+        with Image.new('RGB',(800,600),(15,18,31)) as image:
+            ImageDraw.Draw(image).ellipse((475,350,500,375),outline=(145,145,150),width=2)
+            raw=io.BytesIO();image.save(raw,format='JPEG',quality=90)
+        data=self.frame(frame=base64.b64encode(raw.getvalue()).decode())
+        self.assertFalse(check_frame(data)['ready'])
+        model=FakePredictor()
+        with self.assertRaisesRegex(ValueError,'still loading'):
+            predict_frame(model,data)
+        self.assertEqual(model.count,0)
+
+    def test_dark_scene_with_visible_content_is_not_a_blank_frame(self):
+        from companion_api import check_frame
+        with Image.new('RGB',(800,600),(15,18,31)) as image:
+            image.paste((65,70,80),(250,150,550,450))
+            raw=io.BytesIO();image.save(raw,format='PNG')
+        self.assertTrue(check_frame(self.frame(frame=base64.b64encode(raw.getvalue()).decode()))['ready'])
 
     def test_black_loading_frame_with_navigation_arrows_never_reaches_model(self):
         from companion_api import check_frame
