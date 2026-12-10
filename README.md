@@ -2,7 +2,7 @@
 
 A visual geolocation project by Jerry Pan for the Michigan Hackers Machine Learning subteam. It predicts a country from street-level imagery using CLIP ViT-B/32 and a trained classification head, with partial fine-tuning of the vision encoder.
 
-The project includes a local prediction interface, protected geographic evaluation splits, reproducible training experiments, and an experimental dedicated-browser player for private group-game demonstrations. It is independent of GeoGuessr.
+The project includes a local prediction interface, protected geographic evaluation splits, reproducible training experiments, and a browser companion for automatic capture and guessing-map input. It is independent of GeoGuessr.
 
 ## Current results
 
@@ -32,23 +32,29 @@ Windows activation: `.venv\Scripts\activate`. The interface runs at `http://127.
 
 The selected checkpoint is `artifacts/clip_small_updates_lr1e6_w1/country_classifier.pt`. The previous frozen model remains available with `--encoder expanded200`. CLI inference: `python predict.py --encoder finetuned --image scene.jpg`.
 
-Multiple-view inference averages logits across actual camera views before softmax. It is experimental and has not yet been benchmarked on a fixed multi-direction gameplay set. It is distinct from cropping one screenshot or augmenting training images.
+Multiple-view inference averages logits across actual camera views before softmax. It is experimental; the small, partially labeled [live pilot](docs/live-camera-pilot.md) does not establish an accuracy advantage. It is distinct from cropping one screenshot or augmenting training images.
 
-## Private group-game player — experimental
+## Automatic gameplay companion
 
-The [browser companion](companion/README.md) connects active-tab screenshots, element-relative scene crops, and public guessing-map click events to the local Python model. Search/OpenGuessr has completed eight single-view and six four-view live automatic submissions, including bounded five-round practice runs. Single-view play also succeeded after resizing the window. Optional camera comparison rotates through public controls and combines four captured views; an accuracy gain has not yet been measured. It uses scoped game-site/loopback permissions and token-protected inference. GeoGuessr private-group controls and other browsers still require rehearsal; see the [evidence and limitations](docs/companion-rehearsal.md).
+The [browser companion](companion/README.md) captures the active game tab, crops the street scene, runs the local model, places a training-location country anchor, and clicks the visible Guess control. Capture uses current element bounds and Retina scaling, without fixed screen coordinates. The model receives street pixels; the controller does not inspect panorama URLs, hidden answer coordinates, game stores, or intercepted responses.
 
-Ordinary manual login in the user's default browser succeeds. A separate, browser-independent capture adapter now supports a manually selected street-scene rectangle with Retina scaling. `python desktop_capture.py --setup` calibrates capture; `--predict` captures one scene and predicts locally. This adapter is capture-only: it does not log in, interact with verification, place pins, or submit guesses. Screen-capture permission and a live preview check are required before use. Install its optional dependencies with `python -m pip install -r requirements-desktop.txt`.
+```sh
+python predict.py --encoder finetuned --companion --no-open
+```
 
-`desktop_play.py` adds an experimental controller for the existing browser window on macOS. It loads the model once, captures scenes automatically, checks a calibrated world map and Guess control, places a country anchor, and attempts submission. Optional result-button calibration enables bounded repeated rounds. Site profiles are separate (`--site openguessr` or `--site geoguessr`). Neither site has completed a live end-to-end rehearsal with this controller yet; the flags identify calibration profiles, not verified compatibility. See the existing-window rehearsal instructions in [DEMO_DAY.md](DEMO_DAY.md).
+Install the unpacked `companion` folder, pair it with the local server, and open the game controls. **Play one round** submits one prediction. **Start five rounds** is bounded to five submissions; shared games wait for host transitions. Singleplayer practice can optionally advance its own result screens. **Stop** cancels pending capture and placement. The panel hides during capture, and street-only previews make the model input inspectable.
 
-The dedicated browser currently encounters a human-verification failure during manual login. Authenticated GeoGuessr gameplay is blocked pending a supported access path; the adapter is not demo-ready. See the observed blocker in [DEMO_DAY.md](DEMO_DAY.md). The local prediction interface is independent of this login issue.
+Search/OpenGuessr has been rehearsed with automatic submissions, bounded practice runs, window/layout changes, and the laptop display. Optional four-view mode rotates through public camera controls and averages raw model scores. A [20-round paired live pilot](docs/live-camera-pilot.md) had 16 verified labels: first-view accuracy was 7/16, four-view accuracy was 8/16, and four-view top-three accuracy was lower. Four labels remained unresolved. This small pilot does not establish an advantage for either mode; single-view remains the default.
 
-See [DEMO_DAY.md](DEMO_DAY.md) for setup and current limitations. The player opens its own visible browser window, so the participant's default browser does not need to change. Chromium, Firefox, and WebKit are selectable automation backends; live GeoGuessr compatibility is not yet verified for all three.
+A three-round, two-seat OpenGuessr room rehearsal also verified shared-round submissions and waiting for host advancement. GeoGuessr private-group controls and other browsers remain **unverified**. The companion detects some blank loading frames and retries; it does not guarantee fully rendered imagery. See [rehearsal evidence](docs/companion-rehearsal.md) and [DEMO_DAY.md](DEMO_DAY.md) for setup, failure handling, and current limits.
 
-The player captures pixels, optionally rotates the camera, calls the local model, and uses calibrated visible map clicks. It does not query hidden game coordinates, page application state, or answer APIs. Map pins currently use a coarse training-location anchor for the predicted country, **not a learned coordinate prediction**. Large within-country distance errors are expected.
+A correct country can still produce a large distance error: the pin is a coarse medoid derived from training locations, **not a learned scene coordinate**. The model does not recognize unsupported countries or provide calibrated certainty. Browser tokens, screenshots, and event exports remain local and are excluded from Git.
 
-A live group-round calibration and verification is required before presenting the adapter as an autonomous working game player. Automatic result extraction and comparative gameplay scoring are not implemented yet. Browser sessions, screenshots, and logs stay local and are excluded from Git.
+Earlier calibrated desktop and managed-browser prototypes (`desktop_capture.py`, `desktop_play.py`, `play_game.py`) are retained for reference. The companion is the rehearsed workflow. Its local inference service also supports manual image upload as a fallback.
+
+## Showcase
+
+Open [the one-page project display](docs/showcase.html) in a browser, or print it to PDF. The [presenter's guide](docs/showcase-guide.md) includes a short explanation, visitor flow, honest result wording, and recovery steps.
 
 ## Reproducing experiments
 
@@ -75,7 +81,9 @@ The dated coverage reference contains 117 countries and territories; the source 
 ## Repository contents
 
 - `predict.py`, `web/`: local inference API and interface.
-- `play_game.py`, `game_geometry.py`, `prepare_demo.py`: experimental visible-browser demonstration adapter and coarse country anchors.
+- `companion/`, `companion_api.py`: active-tab capture, public map input, local pairing, and capture guards.
+- `evaluate_live.py`: paired first-view/four-view evaluation with manually verified result labels.
+- `play_game.py`, `game_geometry.py`, `prepare_demo.py`: earlier browser prototype and coarse country anchors.
 - `train_classifier.py`, `train_clip.py`, `train_expanded.py`: frozen-feature baselines and protected splits.
 - `train_finetune.py`, `run_finetune_trials.py`, `run_crop_experiment.py`: partial fine-tuning and crop experiments.
 - `train_head_sweep.py`: controlled classifier comparison.

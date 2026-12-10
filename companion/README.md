@@ -2,7 +2,7 @@
 
 This replaces fixed desktop coordinates with tab capture, live element bounds, and the guessing map's public click API. Moving the browser window or changing display resolution does not require desktop calibration. Captures are checked against the current viewport; a layout or round change during inference stops placement.
 
-**Live rehearsal:** Search/OpenGuessr completed eight single-view submissions and six four-view submissions, including a five-round automatic practice run in each mode. A live Stop check interrupted camera capture without a subsequent prediction or map action. See [rehearsal evidence](../docs/companion-rehearsal.md). GeoGuessr private-group controls, shared-game transitions, and other browsers remain unverified. The three opt-in headless integration fixtures were skipped because test Chromium could not launch from the restricted development shell.
+**Live rehearsal:** Search/OpenGuessr completed eight single-view submissions and six four-view submissions, including a five-round automatic practice run in each mode. A live Stop check interrupted camera capture without a subsequent prediction or map action. See [rehearsal evidence](../docs/companion-rehearsal.md). A three-round, two-seat OpenGuessr rehearsal also verified host-controlled shared transitions. GeoGuessr private-group controls and other browsers remain unverified. The three opt-in headless integration fixtures were skipped because test Chromium could not launch from the restricted development shell.
 
 ## Install and pair
 
@@ -19,7 +19,7 @@ The default is single-view play. For camera comparison, choose **Enable camera c
 
 After updating the companion, reload the extension, restart the Python server, and refresh the game. Then:
 
-1. Use **Compare camera views**. It captures the initial view and three successive camera orientations, then requests matching counterclockwise turns. The result compares the first captured view alone against the four-view combination. This button does not place or submit a guess.
+1. Open **Tools and settings**, then use **Compare camera views**. It captures the initial view and three successive camera orientations, then requests matching counterclockwise turns. The result compares the first captured view alone against the four-view combination. This button does not place or submit a guess.
 2. Inspect the four street-only thumbnails. A fixed settling interval gives rotation time to complete, but is not a tile-loading guarantee on a slow connection. Exact duplicate crops stop the request; different hashes alone do not prove four fully loaded or equally informative views.
 3. Enable **Use four camera views for play** only when ready to test submission. **Play one round** and **Start five rounds** then use the combined prediction. The checkbox starts unchecked on a fresh page.
 
@@ -39,13 +39,13 @@ The model averages raw country scores before softmax, using the same checkpoint 
 
 ## Data boundary
 
-The extension captures the active supported game tab. Its background worker sends the frame and a street-only crop rectangle to the loopback model server. The server validates Retina/viewport scaling, crops in memory, and passes only the street pixels into the classifier. Full tab images are not saved. Four-view responses include small street-crop previews in memory for inspection; previews are not included in exported run logs. A map overlay is excluded using its current DOM bounds; no timed hovering or desktop rectangle picker is used.
+The extension captures the active supported game tab. Its background worker sends the frame and a street-only crop rectangle to the loopback model server. The server validates Retina/viewport scaling, crops in memory, and passes only the street pixels into the classifier. Full tab images are not saved. Single-view and four-view responses include small street-crop previews in memory for inspection; previews are not included in exported run logs. A map overlay is excluded using its current DOM bounds; no timed hovering or desktop rectangle picker is used.
 
 The map bridge runs only in the top game frame. It observes public Google Maps `Map`, Leaflet `map`, and MapLibre/Mapbox `Map` creation, registers their DOM containers, and later triggers their public guessing-map click event using the **model's** anchor. It never reads `StreetViewPanorama`, iframe URLs, game stores, intercepted requests/responses, or answer coordinates. It does not call game submission APIs. Submit and next actions use visible page controls.
 
 The bridge changes map constructor references while retaining their prototypes and static inheritance. This needs live compatibility testing; games can alter their initialization or UI. Unrecognized or ambiguous maps stop the controller. Disable the extension and refresh to remove the hooks. No hidden-state fallback is implemented.
 
-The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Four-view play is opt-in and has been rehearsed in Search/OpenGuessr. Shared-game and GeoGuessr camera compatibility still require a live rehearsal.
+The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Four-view play is opt-in and has been rehearsed in Search/OpenGuessr. OpenGuessr shared rounds have been rehearsed. GeoGuessr group-game and camera compatibility still require a live rehearsal.
 
 ## Checks
 

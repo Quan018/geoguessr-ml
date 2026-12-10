@@ -25,8 +25,8 @@ Keep Rex running. The model stays on the Mac and uses MPS when available. Copy t
 1. Open a private/practice street round. Keep the game tab active and foregrounded.
 2. Choose **Predict** to check inference without placing a pin.
 3. Choose **Play one round** to capture, predict, place the country anchor, and submit. Inspect the game's result screen.
-4. For repeated play, choose **Start five rounds**. Leave **Advance singleplayer practice rounds** unchecked in a shared game: the controller waits for the host/game to advance. That shared-game transition still needs its own rehearsal.
-5. For singleplayer practice only, enable **Advance singleplayer practice rounds** to advance result screens automatically.
+4. For repeated play, choose **Start five rounds**. Leave **Advance singleplayer practice rounds** unchecked in a shared game: the controller waits for the host/game to advance. A three-round OpenGuessr shared-room rehearsal verified this waiting behavior; GeoGuessr shared rounds remain unverified.
+5. **Tools and settings** contains camera comparison, four-view play, practice advancement, and log export. For singleplayer practice only, enable **Advance singleplayer practice rounds** to advance result screens automatically.
 6. Choose **Stop** before changing tabs, windows, or modes. Export the run log after a rehearsal.
 
 Window movement does not change tab capture coordinates. The controller recalculates scene and map bounds for each capture. A layout change during inference stops placement; retry once the layout settles. The companion hides itself during capture and excludes the guessing map from the crop.

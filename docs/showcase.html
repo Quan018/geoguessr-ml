@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoGuessr ML · Jerry Pan</title>
+<style>
+:root{color-scheme:light;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18251d;background:#edf1e8}
+*{box-sizing:border-box}body{margin:0;padding:40px}main{max-width:1080px;margin:auto;background:#fbfcf7;border:1px solid #d2dbc9;border-radius:24px;padding:48px}
+.eyebrow{font-size:12px;letter-spacing:2px;font-weight:700;text-transform:uppercase;color:#50614b}.topline{display:flex;justify-content:space-between;gap:24px;align-items:center}.tag{border:1px solid #bbcbae;border-radius:30px;padding:8px 13px;font-size:12px;white-space:nowrap}
+h1{font-size:clamp(46px,7vw,76px);line-height:1.04;letter-spacing:-4px;margin:24px 0 20px}h1 span{color:#647b3e}.intro{font-size:21px;line-height:1.55;max-width:760px;color:#465343;margin:0 0 30px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#1c2b21;border-radius:16px;color:#edf4e6;margin:30px 0;padding:26px 14px}.metric{padding:0 16px;border-right:1px solid #4b5c49}.metric:last-child{border:0}.number{display:block;font-size:48px;letter-spacing:-2px;color:#d8ef8c;font-weight:650}.metric p{font-size:13px;margin:5px 0;line-height:1.5}.caption{font-size:12px;line-height:1.6;color:#5c6755;margin-top:-18px}
+.columns{display:grid;grid-template-columns:1.1fr 1fr;gap:44px;margin-top:34px}h2{font-size:20px;letter-spacing:-.5px;margin:0 0 14px}ol{padding-left:23px;margin:0}li{padding:0 0 13px 6px;font-size:14px;line-height:1.55}li strong{display:block;font-size:15px}.card{background:#edf1e6;border-radius:14px;padding:23px}.card p{font-size:14px;line-height:1.65;margin:0 0 14px}.card p:last-child{margin:0}.foot{border-top:1px solid #d2dbc9;margin-top:30px;padding-top:22px;display:flex;justify-content:space-between;gap:22px;font-size:12px;line-height:1.65}a{color:inherit;text-underline-offset:3px}.muted{color:#63705c}.identity{font-weight:650;font-size:14px}
+@media(max-width:700px){body{padding:14px}main{padding:26px}.topline{display:block}.tag{display:inline-block;margin-top:12px}h1{letter-spacing:-2px}.columns{grid-template-columns:1fr;gap:24px}.metrics{padding:20px 4px}.metric{padding:0 10px}.number{font-size:34px}.foot{display:block}.foot>div+div{margin-top:14px}}
+@media print{@page{size:A4;margin:12mm}body{padding:0;background:white}main{max-width:none;padding:10mm;border:0}h1{font-size:56px}.intro{font-size:17px}.metrics,.card{print-color-adjust:exact;-webkit-print-color-adjust:exact}.columns{gap:28px}.foot{margin-top:22px}a{text-decoration:none}}
+</style>
+<main>
+  <div class="topline"><div class="eyebrow">Michigan Hackers · Machine Learning</div><div class="tag">Local inference · Browser companion</div></div>
+  <h1>Can a model<br><span>recognize the country?</span></h1>
+  <p class="intro">GeoGuessr ML captures a street scene, predicts its country, and places a guess in the game. Make your prediction first, then see how the model compares.</p>
+  <div class="metrics">
+    <div class="metric"><span class="number">96</span><p>Supported countries<br>and territories</p></div>
+    <div class="metric"><span class="number">59.4%</span><p>First-guess accuracy<br>on development validation</p></div>
+    <div class="metric"><span class="number">80.2%</span><p>Correct country in top three<br>on development validation</p></div>
+  </div>
+  <p class="caption">1,098 geographically separated validation images. Model selection used this set. The 1,104 reserved test images remain unevaluated. These figures do not represent guaranteed live-game accuracy.</p>
+  <div class="columns">
+    <div>
+      <h2>From pixels to a guess</h2>
+      <ol>
+        <li><strong>Capture the street</strong>The companion crops the visible scene and excludes the guessing map and its own controls.</li>
+        <li><strong>Recognize visual patterns</strong>A pretrained CLIP ViT-B/32 encoder extracts image features. A trained classifier predicts the country; partial fine-tuning adapts the final vision layers.</li>
+        <li><strong>Place and submit</strong>A representative training location supplies the country pin. The companion uses the game's visible controls to submit.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>What the project explores</h2>
+      <p><strong>Transfer learning:</strong> adapting a pretrained image model using 14,247 training images instead of training a vision system from scratch.</p>
+      <p><strong>More views:</strong> optional camera rotation gathers four orientations. It can help or hurt; a small live pilot has not established an accuracy advantage.</p>
+      <p><strong>Honest limits:</strong> a correct country can still mean a distant pin. Model scores are not calibrated certainty, and unsupported countries are forced into one of the 96 labels.</p>
+    </div>
+  </div>
+  <div class="foot">
+    <div><div class="identity">Jerry Pan</div>University of Michigan · Michigan Hackers ML<br><a href="https://github.com/Quan018/geoguessr-ml">github.com/Quan018/geoguessr-ml</a></div>
+    <div class="muted">Training source: World StreetView 500k, Josef Bednar.<br>Pretrained encoder: OpenAI CLIP.<br>Independent educational project. Not affiliated with GeoGuessr.</div>
+  </div>
+</main>
+</html>

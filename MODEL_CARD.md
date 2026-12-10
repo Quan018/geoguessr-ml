@@ -16,7 +16,7 @@ Training images were selectively collected from Josef Bednar's World StreetView 
 
 Selected model validation: 59.38% first-guess accuracy, 80.24% top-three accuracy, 59.46% average country recall. These results have been used repeatedly during development and must not be described as independent test performance. Class coverage and sampling are uneven. Some validation countries have only three or four examples.
 
-Live screenshots differ from the source dataset. Source-camera artifacts, geographical bias, screenshot framing, and unseen capture conditions can affect performance. High softmax scores can accompany incorrect guesses. No multi-view or autonomous-gameplay benchmark has been completed.
+Live screenshots differ from the source dataset. Source-camera artifacts, geographical bias, screenshot framing, and unseen capture conditions can affect performance. High softmax scores can accompany incorrect guesses. A 20-round OpenGuessr camera pilot has 16 manually verified country labels and four unresolved labels: first-view accuracy was 7/16 and four-view accuracy was 8/16. Four-view top-three accuracy was lower. This small, partially labeled sample does not establish an accuracy advantage. See [the pilot report](docs/live-camera-pilot.md); successful automatic submission is reported separately from country accuracy.
 
 ## Distribution
 

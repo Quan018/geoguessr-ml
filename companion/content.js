@@ -1,6 +1,6 @@
 (() => {
   try {
-    if (globalThis.__geoMlController?.version === "0.3.1") return;
+    if (globalThis.__geoMlController?.version === "0.3.3") return;
     globalThis.__geoMlController?.stop();
     document.getElementById("geo-ml-companion")?.remove();
     const host = document.createElement("div");
@@ -12,12 +12,28 @@
       zIndex: "2147483647",
     });
     const shadow = host.attachShadow({ mode: "open" });
-    shadow.innerHTML = `<style>:host{all:initial}:host([hidden]){display:none!important}section{width:min(340px,calc(100vw - 66px));max-height:calc(100vh - 66px);overflow:auto;padding:16px;background:#111c16f5;color:#edf2e9;border:1px solid #52624c;border-radius:12px;box-shadow:0 8px 30px #0005;font:14px/1.4 system-ui}h2{font-size:18px;margin:0 0 8px}button{padding:8px 10px;margin:4px 3px 4px 0;border:1px solid #77896c;border-radius:6px;background:#d8ef8c;color:#162014;cursor:pointer;font:inherit}button.stop{background:#f1c0ae}p{margin:8px 0}small{color:#b2c0ac}label{display:block;margin:8px 0}#status{white-space:pre-wrap;overflow-wrap:anywhere}#close{float:right;background:none;color:#eee}ol{padding-left:22px}#previews{display:grid;grid-template-columns:1fr 1fr;gap:6px}#previews img{width:100%;border-radius:4px}#first{color:#d8ef8c}</style>
-  <section><button id="close" aria-label="Hide companion">×</button><h2>GeoGuessr ML</h2><small>Local vision model · private practice</small>
-  <p><button id="predict">Predict</button><button id="one">Play one round</button><button id="compare">Compare camera views</button><button id="start">Start five rounds</button><button class="stop" id="stop">Stop</button></p>
+    shadow.innerHTML = `<style>
+  :host{all:initial}:host([hidden]){display:none!important}
+  section{box-sizing:border-box;width:min(310px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:16px;background:#111c16f5;color:#edf2e9;border:1px solid #52624c;border-radius:14px;box-shadow:0 8px 30px #0005;font:13px/1.45 system-ui}
+  h2{font-size:19px;margin:0 0 2px;letter-spacing:-.4px}small{color:#b2c0ac}p{margin:10px 0}
+  button{padding:9px 11px;margin:0;border:1px solid #77896c;border-radius:7px;background:#d8ef8c;color:#162014;cursor:pointer;font:inherit;font-weight:600}
+  button:hover{filter:brightness(1.08)}button:focus-visible,summary:focus-visible{outline:2px solid #d8ef8c;outline-offset:3px}
+  .actions{display:grid;grid-template-columns:1fr auto;gap:7px;margin:14px 0 10px}.secondary{display:flex;gap:7px;flex-wrap:wrap}
+  .secondary button,#compare,#export{background:#26352b;color:#edf2e9;border-color:#52624c;font-weight:500}
+  button.stop{background:#f1c0ae;border-color:#dba38e}#close{float:right;background:none;border:0;color:#b2c0ac;font-size:20px;padding:0 3px}
+  label{display:block;margin:10px 0}input{accent-color:#d8ef8c}#status{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid #d8ef8c;padding-left:10px;margin:14px 0}ol{padding-left:23px;margin:12px 0}li{padding:3px 0}li:first-child{color:#d8ef8c;font-weight:650}
+  details{border-top:1px solid #34483b;padding-top:10px;margin-top:12px}summary{cursor:pointer;color:#b2c0ac;font-size:12px}#previews{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#previews img{width:100%;border-radius:4px}#first{color:#b2c0ac;font-size:12px}.note{font-size:11px;line-height:1.5;margin:12px 0 0}
+  </style>
+  <section aria-label="GeoGuessr ML controls"><button id="close" aria-label="Hide companion">×</button><h2>GeoGuessr ML</h2><small>Street scene → country · runs locally</small>
+  <div class="actions"><button id="one">Play one round</button><button class="stop" id="stop">Stop</button></div>
+  <div class="secondary"><button id="start">Start five rounds</button><button id="predict">Predict</button></div>
+  <p id="status" role="status">Ready. Keep this game tab active.</p><p id="first" hidden></p><ol id="guesses"></ol>
+  <details id="view-details" hidden><summary>Captured street views</summary><div id="previews"></div></details>
+  <details><summary>Tools and settings</summary><p><button id="compare">Compare camera views</button></p>
   <label><input id="multi" type="checkbox"> Use four camera views for play (experimental)</label>
   <label><input id="advance" type="checkbox"> Advance singleplayer practice rounds</label>
-  <p id="status" role="status">Ready. Keep this game tab active.</p><p id="first" hidden></p><ol id="guesses"></ol><details id="view-details" hidden><summary>Captured street views</summary><div id="previews"></div></details><button id="export">Export run log</button><p><small>Country anchors, not precise scene coordinates. Softmax scores are not calibrated confidence.</small></p></section>`;
+  <p><small>For shared games, leave practice advancement off.</small></p><button id="export">Export run log</button></details>
+  <p class="note"><small>The pin represents the predicted country, not an exact location. Percentages are model scores, not certainty.</small></p></section>`;
     document.documentElement.append(host);
     host.hidden = true;
     const status = shadow.getElementById("status"),
@@ -85,6 +101,16 @@
       control(["guess", "make a guess", "submit guess"], enabled);
     const next = () =>
       control(["next", "next round", "play next", "play again", "continue"]);
+    function finishedGame() {
+      return !!(
+        control(["play again"]) &&
+        control(["leave", "back to lobby", "return to lobby"])
+      );
+    }
+    function finishGame(completed) {
+      status.textContent = "Game finished. Start a new game when ready.";
+      record("game_finished", { completed_rounds: completed });
+    }
     function roundKey() {
       for (const e of document.querySelectorAll(
         '[class*="round"],[data-qa*="round"]',
@@ -146,7 +172,6 @@
       }
       shadow.getElementById("view-details").hidden =
         !previews.childElementCount;
-      shadow.getElementById("view-details").open = true;
       guesses.replaceChildren();
       for (const prediction of result.predictions.slice(0, 3)) {
         const li = document.createElement("li");
@@ -160,6 +185,10 @@
         throw new Error(
           "A street round with a visible Guess control is required.",
         );
+      guesses.replaceChildren();
+      shadow.getElementById("first").hidden = true;
+      shadow.getElementById("previews").replaceChildren();
+      shadow.getElementById("view-details").hidden = true;
       const beforeKey = roundKey(),
         element = sceneElement();
       const map = await send({ type: "map-info" });
@@ -265,12 +294,20 @@
       const id = ++generation;
       try {
         for (let i = 0; i < count; i++) {
+          if (finishedGame()) {
+            finishGame(i);
+            return;
+          }
           if (i) {
             status.textContent = "Waiting for the next round…";
             const end = Date.now() + 180000;
             let advanced = false;
             while (Date.now() < end) {
               ensure(id);
+              if (finishedGame()) {
+                finishGame(i);
+                return;
+              }
               const button = next();
               if (
                 button &&
@@ -291,6 +328,7 @@
           }
           await playOne(id, submit, viewCount);
         }
+        if (count > 1) status.textContent = `Finished ${count} rounds. Ready for a new game.`;
       } catch (error) {
         if (id === generation) {
           status.textContent = error.message;
@@ -387,7 +425,7 @@
       show: () => {
         host.hidden = false;
       },
-      version: "0.3.1",
+      version: "0.3.3",
     };
   } catch (error) {
     globalThis.__geoMlStartupError = error.message;

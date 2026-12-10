@@ -23,7 +23,7 @@ Checkpoint identifier: `d9b10c2e601115f7ef6853a083c4583650ccc7f355f5dda90f9853cf
 
 ## Still unverified
 
-- GeoGuessr private-group controls and shared-game round transitions.
+- GeoGuessr private-group controls and transitions. The later OpenGuessr shared-room check is recorded below.
 - Other browsers and arbitrary display configurations. The specific laptop-display check is recorded below.
 - End-to-end live Stop during a slow model inference; live Stop during camera capture was subsequently verified, and the inference cancellation race is covered by unit checks.
 
@@ -74,4 +74,16 @@ After restarting the local MPS service with the same checkpoint:
 - All accepted captures in that post-update run passed on their first attempt. Dark blue rejection is covered by a synthetic JPEG regression case; a live retry was not needed in that run.
 - The controller was stopped, and both four-view play and practice advancement were unchecked afterward.
 
-Checks: **46 Python tests passed**, with three optional synthetic browser fixtures skipped. Regression checks cover the dark blue loading canvas with a compass, a dark scene containing visible content, and a single-view preview containing only the validated crop. No trained weights, validation metrics, or reserved test photographs changed. Raw event exports remain local. GeoGuessr private-group controls and shared-game transitions still need rehearsal.
+Checks: **46 Python tests passed**, with three optional synthetic browser fixtures skipped. Regression checks cover the dark blue loading canvas with a compass, a dark scene containing visible content, and a single-view preview containing only the validated crop. No trained weights, validation metrics, or reserved test photographs changed. Raw event exports remain local. GeoGuessr private-group controls and transitions still need rehearsal.
+
+## Shared-room and showcase controls — December 10, 2026
+
+An OpenGuessr Standard/World room was created with three 60-second rounds. The AI host seat ran in Search; a separate anonymous visitor seat joined in an independent in-app browser session. Both seats were operated for integration testing, not a human-versus-model accuracy comparison. The visitor timed out in the first round and submitted visible map selections in the later rounds.
+
+The AI completed **three predictions, three map requests, three submission clicks, and three observed transitions** in the shared room. Practice advancement stayed unchecked. The controller waited after submitting, and continued automatically after the host manually advanced the result screen. The final scoreboard was reached. Its winner is not a performance measurement: the visitor inputs were control tests, and no prospective accuracy comparison was conducted.
+
+The rehearsal exposed a finish-state issue: the five-round controller kept waiting after a shorter room ended. Companion **0.3.3** recognizes the visible Play again and Leave controls together, records `game_finished`, and stops without launching a rematch. The branch was checked on the live final scoreboard. Synthetic controller tests also verify ending after a submitted round, no capture when started on a final scoreboard, and clearing old answers while a new prediction is pending; a stopped request cannot repopulate them.
+
+The panel now prioritizes Play one round and Stop. Camera tools, experimental options, and log export are grouped under Tools and settings. Street previews are expandable, and completed five-round runs have an explicit finished status. The updated panel completed a prediction-only check and an automatic submission before the shared-room test. The trained checkpoint remains unchanged.
+
+After loading 0.3.3, a further five-round singleplayer run completed and displayed **Finished 5 rounds**. Its export contains five predictions, map requests, submissions, and observed transitions, plus four practice advances. Controls were stopped and both optional modes were reset to off afterward. **26 JavaScript tests passed**, including the new finish-state and stale-output regression checks. Python inference code was unchanged from the preceding 46-test pass. The project display page was visually reviewed in Search.
