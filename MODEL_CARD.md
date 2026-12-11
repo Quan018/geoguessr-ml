@@ -14,7 +14,7 @@ The selected experiment is `streetclip_head`, epoch 18. Head training uses AdamW
 
 ## Data and evaluation
 
-Training images were selectively collected from Josef Bednar's World StreetView 500k dataset. One image per panorama is retained. Evaluation uses geographic cells, a one-kilometre buffer, and panorama/image deduplication. The unchanged split contains 14,247 training images, 1,098 validation images, and 1,104 reserved test images. Test photographs remain unevaluated.
+Training images were selectively collected from Josef Bednar's World StreetView 500k dataset. One image per panorama is retained. Evaluation uses geographic cells, a one-kilometre buffer, and panorama/image deduplication. The unchanged split contains 14,247 training images, 1,098 validation images, and 1,104 reserved test images. After freezing the checkpoint, the 1,104 reserved images were evaluated once; they were not used for project training or model selection.
 
 | Method, same 96 labels | Validation first guess | Validation top three | Average country recall |
 | --- | ---: | ---: | ---: |
@@ -24,7 +24,9 @@ Training images were selectively collected from Josef Bednar's World StreetView 
 
 Relative to the original model, the new head corrects 270 validation errors and introduces 61. Relative to the fusion, it corrects 175 and introduces 62. These results have been used during development and selection; they are not independent test performance. Class coverage and sampling are uneven, and some validation countries have only three or four examples.
 
-**Unknown upstream overlap:** StreetCLIP's original pretraining imagery is unreleased. Overlap with this validation source cannot be excluded. The project's geographic split protections do not resolve unknown upstream overlap, and reserved test performance would not by itself resolve it either.
+The frozen release's one-time project test result was **78.89% first guess (871/1,104), 94.57% top three (1,044/1,104), and 77.01% average country recall**. The checkpoint was fixed before opening test photographs. These results did not change model selection. See [the protocol and report](docs/frozen-release-test.md). This is a project-held-out measurement, not proof of independence from upstream pretraining or a live-game accuracy guarantee.
+
+**Unknown upstream overlap:** StreetCLIP's original pretraining imagery is unreleased. Overlap with this validation source cannot be excluded. The project's geographic split protections do not resolve unknown upstream overlap, and the project-held-out test result does not resolve it either.
 
 Live screenshots differ from the source dataset. Geographic bias, screenshot framing, camera artifacts, and unseen capture conditions can affect performance. High softmax scores can accompany incorrect guesses. The earlier 20-round camera pilot used the original CLIP classifier, with 16 verified country labels and four unresolved labels. It is not a live accuracy estimate for the new head. Three automatic submissions verified the new model's controller integration, without assigning verified country labels.
 
@@ -43,6 +45,7 @@ Country-anchor coordinates are a separate coarse heuristic derived only from tra
 - [Comparison protocol and results](docs/streetclip-comparison.md)
 - [Machine-readable head results](docs/streetclip-head-results.json)
 - [Per-country validation recall](docs/streetclip-head-country-recall.csv)
+- [Frozen-release test results](docs/frozen-release-test.md)
 - Dataset: https://huggingface.co/datasets/josefbednar/world-streetview-500k
 - StreetCLIP: https://huggingface.co/geolocal/StreetCLIP
 - StreetCLIP paper: https://arxiv.org/abs/2302.00275

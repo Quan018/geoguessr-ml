@@ -2,7 +2,7 @@
 
 ## Thirty-second introduction
 
-“I built a system that predicts a street scene’s country and plays guessing rounds automatically. I started with ResNet and CLIP, then trained a country classifier on StreetCLIP’s pretrained image features. It supports 96 countries and territories and runs locally on my Mac. On the development validation set, the latest model gets the country right about 78% of the time, or 94% in its top three. These are development results, and overlap with the pretrained model’s original imagery is unknown.”
+“I built a system that predicts a street scene’s country and plays guessing rounds automatically. I started with ResNet and CLIP, then trained a country classifier on StreetCLIP’s pretrained image features. It supports 96 countries and territories and runs locally on my Mac. After I fixed the model, it got the country right about 79% of the time on the project test, or 95% in its top three. Those test images were held out from my training and model selection; overlap with the pretrained encoder’s original imagery is unknown.”
 
 ## Visitor flow
 
@@ -32,7 +32,7 @@ No. The latest model keeps the published StreetCLIP image encoder frozen and tra
 
 **What data did you use?**
 
-Street-level images from Josef Bednar's World StreetView 500k dataset. The current model uses 14,247 training images and 1,098 validation images. Another 1,104 images remain reserved for independent testing. Geographic separation, panorama deduplication, and image checks reduce overlap between splits.
+Street-level images from Josef Bednar's World StreetView 500k dataset. The current model uses 14,247 training images and 1,098 validation images. Another 1,104 images were held out from project training and selection and evaluated once after the release checkpoint was frozen. That test reached 78.9% first guess and 94.6% top three. This does not guarantee independence from StreetCLIP’s upstream pretraining data. Geographic separation, panorama deduplication, and image checks reduce overlap between splits.
 
 **Why only 96 countries?**
 

@@ -1,0 +1,23 @@
+{
+  "version": "v0.2.0-streetclip",
+  "frozen_code_revision": "b3bc18e",
+  "model_id": "36b4b42e19138a40422996a894d28b1e1050652b0059cb10167b4666473a4d47",
+  "split_sha256": "5efde867fe89c75d24ee0669f20998b3c8900e1fafcec9566c6f7139dfcece54",
+  "selection_before_test": "streetclip_head epoch 18, selected by validation macro recall",
+  "evaluation_split": "test",
+  "images": 1104,
+  "countries": 96,
+  "mode": "original single center view",
+  "intended_use": "Measure the frozen release once; no model selection or tuning from this report.",
+  "upstream_overlap": "StreetCLIP pretraining imagery is unreleased; overlap cannot be excluded.",
+  "metrics": {
+    "top1": 0.7889492511749268,
+    "top3": 0.945652186870575,
+    "macro_recall": 0.7701462019567756
+  },
+  "ordered_test_images_sha256": "55a1387da063a9e988639bf061482b006f042e3b0bd95eded114fe08f23fcf10",
+  "device": "mps",
+  "inference_seconds": 189.73934354213998,
+  "test_used_for_training_or_selection": false,
+  "limitation": "Held out from project training and selection, but not guaranteed independent of upstream pretraining."
+}

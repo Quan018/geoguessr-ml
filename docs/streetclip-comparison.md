@@ -1,6 +1,6 @@
 # StreetCLIP comparison
 
-December 10, 2026. These experiments preserve the same 96 country/territory choices and 1,098 development validation photographs. Reserved test photographs remain unused. The pretrained specialist is attributed separately from the project-trained classifier.
+December 10, 2026. These experiments preserve the same 96 country/territory choices and 1,098 development validation photographs. The comparisons below used validation only. After the selected checkpoint was frozen, the separate one-time [project test](frozen-release-test.md) was conducted; test results were not used for these comparisons or selection. The pretrained specialist is attributed separately from the project-trained classifier.
 
 ## Model and fixed protocol
 

@@ -1,0 +1,97 @@
+code,country,test_images,correct,recall
+AE,United Arab Emirates,8,6,0.75
+AL,Albania,8,7,0.875
+AR,Argentina,21,19,0.9047619047619048
+AT,Austria,7,6,0.8571428571428571
+AU,Australia,31,31,1.0
+BA,Bosnia and Herzegovina,8,5,0.625
+BD,Bangladesh,10,10,1.0
+BE,Belgium,8,3,0.375
+BG,Bulgaria,5,1,0.2
+BO,Bolivia,8,6,0.75
+BR,Brazil,31,27,0.8709677419354839
+BT,Bhutan,7,5,0.7142857142857143
+BW,Botswana,8,8,1.0
+CA,Canada,30,27,0.9
+CH,Switzerland,8,5,0.625
+CL,Chile,8,7,0.875
+CO,Colombia,6,4,0.6666666666666666
+CR,Costa Rica,8,8,1.0
+CY,Cyprus,8,7,0.875
+CZ,Czech Republic,9,2,0.2222222222222222
+DE,Germany,25,18,0.72
+DK,Denmark,4,3,0.75
+DO,Dominican Republic,4,0,0.0
+EC,Ecuador,8,7,0.875
+EE,Estonia,8,6,0.75
+ES,Spain,29,21,0.7241379310344828
+FI,Finland,13,11,0.8461538461538461
+FO,Faroe Islands,4,4,1.0
+FR,France,30,17,0.5666666666666667
+GB,United Kingdom,24,20,0.8333333333333334
+GH,Ghana,8,8,1.0
+GR,Greece,9,4,0.4444444444444444
+GT,Guatemala,8,7,0.875
+HK,Hong Kong,4,3,0.75
+HR,Croatia,4,1,0.25
+HU,Hungary,5,2,0.4
+ID,Indonesia,31,25,0.8064516129032258
+IE,Ireland,9,7,0.7777777777777778
+IL,Israel,8,7,0.875
+IM,Isle of Man,3,3,1.0
+IN,India,30,28,0.9333333333333333
+IS,Iceland,8,8,1.0
+IT,Italy,30,21,0.7
+JO,Jordan,7,5,0.7142857142857143
+JP,Japan,30,26,0.8666666666666667
+KE,Kenya,6,5,0.8333333333333334
+KG,Kyrgyzstan,8,8,1.0
+KH,Cambodia,5,4,0.8
+KR,South Korea,3,3,1.0
+KZ,Kazakhstan,3,3,1.0
+LB,Lebanon,8,7,0.875
+LK,Sri Lanka,5,3,0.6
+LS,Lesotho,8,8,1.0
+LT,Lithuania,4,0,0.0
+LU,Luxembourg,19,12,0.631578947368421
+LV,Latvia,3,3,1.0
+ME,Montenegro,8,5,0.625
+MK,North Macedonia,8,6,0.75
+MN,Mongolia,8,7,0.875
+MX,Mexico,30,22,0.7333333333333333
+MY,Malaysia,11,9,0.8181818181818182
+NA,Namibia,8,7,0.875
+NG,Nigeria,7,6,0.8571428571428571
+NL,Netherlands,6,4,0.6666666666666666
+NO,Norway,9,8,0.8888888888888888
+NP,Nepal,5,4,0.8
+NZ,New Zealand,6,6,1.0
+OM,Oman,5,4,0.8
+PA,Panama,8,5,0.625
+PE,Peru,6,5,0.8333333333333334
+PH,Philippines,13,12,0.9230769230769231
+PL,Poland,26,20,0.7692307692307693
+PR,Puerto Rico,8,8,1.0
+PT,Portugal,11,6,0.5454545454545454
+PY,Paraguay,8,6,0.75
+QA,Qatar,8,8,1.0
+RO,Romania,9,6,0.6666666666666666
+RS,Serbia,8,6,0.75
+RU,Russia,30,26,0.8666666666666667
+RW,Rwanda,8,7,0.875
+SE,Sweden,14,9,0.6428571428571429
+SG,Singapore,4,4,1.0
+SI,Slovenia,8,4,0.5
+SK,Slovakia,8,3,0.375
+SN,Senegal,8,8,1.0
+SZ,Eswatini,8,7,0.875
+TH,Thailand,30,27,0.9
+TN,Tunisia,8,6,0.75
+TR,Türkiye,25,21,0.84
+TW,Taiwan,8,8,1.0
+UA,Ukraine,3,2,0.6666666666666666
+UG,Uganda,6,5,0.8333333333333334
+US,United States,31,26,0.8387096774193549
+UY,Uruguay,8,7,0.875
+VN,Vietnam,13,5,0.38461538461538464
+ZA,South Africa,16,14,0.875

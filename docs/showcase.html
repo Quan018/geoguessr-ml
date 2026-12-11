@@ -18,10 +18,10 @@ h1{font-size:clamp(46px,7vw,76px);line-height:1.04;letter-spacing:-4px;margin:24
   <p class="intro">GeoGuessr ML captures a street scene, predicts its country, and places a guess in the game. Make your prediction first, then see how the model compares.</p>
   <div class="metrics">
     <div class="metric"><span class="number">96</span><p>Supported countries<br>and territories</p></div>
-    <div class="metric"><span class="number">78.4%</span><p>First-guess accuracy<br>on development validation</p></div>
-    <div class="metric"><span class="number">94.2%</span><p>Correct country in top three<br>on development validation</p></div>
+    <div class="metric"><span class="number">78.9%</span><p>First-guess accuracy<br>on the frozen release test</p></div>
+    <div class="metric"><span class="number">94.6%</span><p>Correct country in top three<br>on the frozen release test</p></div>
   </div>
-  <p class="caption">Frozen StreetCLIP encoder + project-trained country classifier. 1,098 development validation images; model selection used this set. StreetCLIP pretraining overlap is unknown. The 1,104 reserved test images remain unevaluated. These figures do not represent guaranteed live-game accuracy.</p>
+  <p class="caption">Frozen StreetCLIP encoder + project-trained country classifier. One-time test on 1,104 images held out from project training and selection. StreetCLIP pretraining overlap is unknown. Development validation: 78.4% first guess, 94.2% top three. These figures do not guarantee live-game accuracy.</p>
   <div class="columns">
     <div>
       <h2>From pixels to a guess</h2>
