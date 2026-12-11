@@ -1,6 +1,6 @@
 # GeoGuessr ML
 
-A visual geolocation project by Jerry Pan for the Michigan Hackers Machine Learning subteam. It predicts a country from street-level imagery using a trained CLIP classifier, with an optional ensemble that combines it with the published StreetCLIP geolocation model.
+A visual geolocation project by Jerry Pan for the Michigan Hackers Machine Learning subteam. It predicts a country from street-level imagery using the published StreetCLIP vision encoder and a country classifier trained for this project. Earlier CLIP baselines and a fixed model ensemble remain available for comparison.
 
 The project includes a local prediction interface, protected geographic evaluation splits, reproducible training experiments, and a browser companion for automatic capture and guessing-map input. It is independent of GeoGuessr.
 
@@ -9,11 +9,12 @@ The project includes a local prediction interface, protected geographic evaluati
 | Model                                      | Countries / territories | Validation first guess | Validation top three | Average country recall |
 | ------------------------------------------ | ----------------------: | ---------------------: | -------------------: | ---------------------: |
 | Frozen CLIP, expanded training data        |                      96 |                  58.7% |                79.4% |                  58.2% |
-| Partial fine-tuning, smaller updates       |                      96 |              **59.4%** |            **80.2%** |                  59.5% |
+| Partial fine-tuning, smaller updates       |                      96 |              59.4% |            80.2% |                  59.5% |
 | Partial fine-tuning with crop augmentation |                      96 |                  58.6% |                79.9% |                  60.5% |
-| Project classifier + published StreetCLIP, equal fusion | 96 | **68.1%** | **87.4%** | **67.7%** |
+| Project classifier + published StreetCLIP, equal fusion | 96 | 68.1% | 87.4% | 67.7% |
+| Frozen StreetCLIP + project-trained country head | 96 | **78.4%** | **94.2%** | **77.1%** |
 
-These runs use the same 14,247 training and 1,098 validation images. Checkpoints are selected by validation average country recall; the original release uses the fine-tuned model with higher first-guess accuracy among the project-only models. The local showcase now uses the evaluated equal-weight fusion. StreetCLIP pretraining imagery is unreleased, so upstream overlap with this validation source cannot be excluded. See the [fixed comparison and attribution](docs/streetclip-comparison.md). The 1,104 reserved test images have not been evaluated. These are development validation results, not independent test or live-gameplay accuracy claims.
+These runs use the same 14,247 training and 1,098 validation images. Checkpoints are selected by validation average country recall. The default is now the frozen StreetCLIP encoder with a new project-trained country head, selected at epoch 18. The original CLIP classifier and earlier fusion remain available as fallbacks. StreetCLIP pretraining imagery is unreleased, so upstream overlap with this validation source cannot be excluded. See the [fixed comparison and attribution](docs/streetclip-comparison.md). The 1,104 reserved test images have not been evaluated. These are development validation results, not independent test or live-gameplay accuracy claims.
 
 Geographic cells of 0.1 degrees, a one-kilometre cross-split buffer, panorama deduplication, and duplicate-image filtering reduce train/evaluation overlap. This does not eliminate all source or geographic bias. Some countries have very small validation samples.
 
@@ -26,12 +27,12 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python download_model.py
-python predict.py --encoder finetuned
+python predict.py --encoder streetclip
 ```
 
-Windows activation: `.venv\Scripts\activate`. The interface runs at `http://127.0.0.1:8765` and accepts one to four JPEG, PNG, or WebP views of the same location. First use downloads the public CLIP weights if they are not cached. The trained checkpoint is downloaded separately by `download_model.py`, which verifies its size and SHA-256 checksum before installation.
+Windows activation: `.venv\Scripts\activate`. The interface runs at `http://127.0.0.1:8765` and accepts one to four JPEG, PNG, or WebP views of the same location. First use downloads approximately 1.71 GB of published StreetCLIP weights if they are not cached. Cache them before an offline rehearsal; gameplay itself requires the game service and Street View. The trained checkpoint is downloaded separately by `download_model.py`, which verifies its size and SHA-256 checksum before installation.
 
-The selected checkpoint is `artifacts/clip_small_updates_lr1e6_w1/country_classifier.pt`. The previous frozen model remains available with `--encoder expanded200`. CLI inference: `python predict.py --encoder finetuned --image scene.jpg`.
+The selected checkpoint is `artifacts/streetclip_head/country_classifier.pt`. The original fine-tuned CLIP model remains available with `--encoder finetuned`; the earlier frozen CLIP model uses `--encoder expanded200`. CLI inference: `python predict.py --encoder streetclip --image scene.jpg`.
 
 Project-only multiple-view inference averages logits across actual camera views before softmax. The fusion applies this rule within each member and then averages their probabilities. It is experimental; the small, partially labeled [live pilot](docs/live-camera-pilot.md) does not establish an accuracy advantage. It is distinct from cropping one screenshot or augmenting training images.
 
@@ -40,10 +41,10 @@ Project-only multiple-view inference averages logits across actual camera views 
 The [browser companion](companion/README.md) captures the active game tab, crops the street scene, runs the local model, places a training-location country anchor, and clicks the visible Guess control. Capture uses current element bounds and Retina scaling, without fixed screen coordinates. The model receives street pixels; the controller does not inspect panorama URLs, hidden answer coordinates, game stores, or intercepted responses.
 
 ```sh
-python predict.py --encoder finetuned --companion --no-open
+python predict.py --encoder streetclip --companion --no-open
 ```
 
-For the prepared local showcase, use `--encoder fusion` in place of `--encoder finetuned`. Fusion requires the local comparison artifacts produced by `evaluate_ensemble.py` and `evaluate_streetclip.py`; the public release downloader installs the original project checkpoint only. Restarting with `--encoder finetuned` restores that model.
+`streetclip` is also the command-line default when `--encoder` is omitted. The public downloader installs the trained StreetCLIP head, original CLIP checkpoint, and shared country anchors. Optional `--encoder fusion` requires the local comparison artifacts produced by `evaluate_ensemble.py` and `evaluate_streetclip.py`. Restart with `--encoder finetuned` to restore the original CLIP model.
 
 Install the unpacked `companion` folder, pair it with the local server, and open the game controls. **Play one round** submits one prediction. **Start five rounds** is bounded to five submissions; shared games wait for host transitions. Singleplayer practice can optionally advance its own result screens. **Stop** cancels pending capture and placement. The panel hides during capture, and street-only previews make the model input inspectable.
 
@@ -64,6 +65,10 @@ Open [the one-page project display](docs/showcase.html) in a browser, or print i
 Training requires the locally collected images and exact recorded split manifests; raw imagery is not distributed in this repository. Existing run names refuse to overwrite earlier work. Do not change the dataset while a training run is active.
 
 ```sh
+# Latest: frozen StreetCLIP features and a new country head.
+python train_streetclip.py
+python evaluate_streetclip_head.py --verify-runtime
+
 # Initial frozen CLIP expansion; preserve earlier held-out locations.
 python train_expanded.py --run-name expanded_clip_200 --reference-run expanded_clip
 
@@ -99,6 +104,6 @@ Model binaries, image data, exact local split manifests, caches, browser profile
 
 Training source: [World StreetView 500k](https://huggingface.co/datasets/josefbednar/world-streetview-500k), Josef Bednar. The dataset publisher describes non-commercial educational/academic use under CC BY-NC 4.0; underlying imagery rights remain with the original providers. Consult the dataset card before obtaining or redistributing imagery or derived data. Do not apply a source-code license to third-party data or model weights by implication.
 
-Optional geolocation specialist: [StreetCLIP](https://huggingface.co/geolocal/StreetCLIP), by Lukas Haas, Silas Alberti, and Michal Skreta, pinned to revision `e3561ba2ad9bf14c9efd6b0092607b8497efbfea`, licensed CC BY-NC 4.0 by its authors. It supplies pretrained zero-shot scores in the fusion; it was not trained by this project.
+Default pretrained vision encoder: [StreetCLIP](https://huggingface.co/geolocal/StreetCLIP), by Lukas Haas, Silas Alberti, and Michal Skreta, pinned to revision `e3561ba2ad9bf14c9efd6b0092607b8497efbfea`, licensed CC BY-NC 4.0 by its authors. Its vision encoder stays frozen while this project trains a new 96-country head. The published encoder was not trained by this project. A separate optional fusion uses its zero-shot country-name scores.
 
 Pretrained encoder: [OpenAI CLIP](https://github.com/openai/CLIP), loaded through Hugging Face Transformers. Browser automation uses [Playwright](https://playwright.dev/python/). Each upstream dependency, pretrained model, and dataset retains its own terms. No GeoGuessr credentials or game sessions are required or stored in source control.

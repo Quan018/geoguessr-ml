@@ -41,7 +41,7 @@ The local server was then explicitly restarted in fusion mode. A live OpenGuessr
 
 ## Project-trained StreetCLIP head
 
-`train_streetclip.py` is a separate experiment: keep the published StreetCLIP vision encoder frozen, extract 768-dimensional normalized image features from the original 14,247 training and 1,098 validation photographs, and train a project-specific country head. Standardization is fitted on training features only. The original split manifest is copied unchanged, and the pretrained model revision is recorded in the saved head. This classifier must be evaluated and rehearsed before use; no improvement is assumed from its architecture.
+`train_streetclip.py` is a separate experiment: keep the published StreetCLIP vision encoder frozen, extract 768-dimensional normalized image features from the original 14,247 training and 1,098 validation photographs, and train a project-specific country head. Standardization is fitted on training features only. The original split manifest is copied unchanged, and the pretrained model revision is recorded in the saved head. The following section records the completed evaluation and rehearsal; architecture alone was not treated as evidence of improvement.
 
 ```sh
 python train_streetclip.py --prepare-only
@@ -51,3 +51,30 @@ python train_streetclip.py --resume-features
 ```
 
 Feature extraction is checkpointed every 1,024 images. A completed classifier is not overwritten by resume. The `streetclip` inference option requires the completed local head; `fusion` instead uses the existing project model plus the published zero-shot specialist.
+
+## Completed trained-head result
+
+The `streetclip_head` experiment completed on December 10, 2026. The encoder remained frozen; only the new country classifier trained. Epoch 18 was selected by validation average country recall, and early stopping ended training after epoch 28.
+
+| Trained head, same split and choices | Result |
+| --- | ---: |
+| First-choice validation accuracy | 78.42% |
+| Top-three validation accuracy | 94.17% |
+| Average country recall | 77.09% |
+| Additional correct images versus original CLIP | 209 of 1,098 |
+| Additional correct images versus earlier fusion | 113 of 1,098 |
+
+The trained head exceeds both earlier candidates and is now the default. It corrects 270 original-model errors and introduces 61; compared with the earlier fusion, it corrects 175 and introduces 62. The same upstream-overlap and reused-validation limitations apply. The result cannot establish whether improvement comes from street-image pretraining, the larger architecture, higher image resolution, or their combination: these changed together.
+
+`evaluate_streetclip_head.py` verifies the full feature fingerprint against training/validation image bytes, exact split and checkpoint identities, label ordering, training-only standardization, and reproduction of saved metrics. `--verify-runtime` additionally opens 32 validation images to compare the actual prediction path with cached probabilities. All 32 passed, with maximum error 0.00000191. Median MPS inference was 0.180 seconds and the 95th percentile 0.187 seconds, excluding capture/network overhead. No test photograph was opened.
+
+Three subsequent single-view OpenGuessr practice attempts captured street pixels, recorded the new checkpoint ID, placed a country anchor, submitted, and observed a result transition. This verifies controller integration; verified country labels were not recorded for those attempts. Single-view remains the default. The original CLIP and fusion modes remain available as fallbacks.
+
+```sh
+python evaluate_streetclip_head.py --verify-runtime
+python predict.py --encoder streetclip --companion --no-open
+# The same selected model is now the command-line default:
+python predict.py --companion --no-open
+```
+
+See [the machine-readable results](streetclip-head-results.json), [per-country recall](streetclip-head-country-recall.csv), and [the model card](../MODEL_CARD.md).

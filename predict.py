@@ -1,4 +1,4 @@
-"""Use a saved model: python predict.py --encoder clip, or add --image photo.jpg."""
+"""Predict with the trained StreetCLIP head: python predict.py, or add --image photo.jpg."""
 
 import argparse
 import base64
@@ -55,7 +55,7 @@ class Predictor:
             script = {"resnet18": "train_classifier.py", "clip": "train_clip.py", "expanded": "train_expanded.py",
                       "expanded200": "train_expanded.py --run-name expanded_clip_200 --reference-run expanded_clip",
                       "finetuned": "run_finetune_trials.py", "streetclip": "train_streetclip.py"}[encoder]
-            raise FileNotFoundError(f"Run {script} first; no saved classifier was found.")
+            raise FileNotFoundError(f"No saved classifier was found. Run python download_model.py for released models, or train locally with {script}.")
         saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
         self.model_id = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
         anchor_path = ROOT / 'artifacts' / 'country_anchors.json'
@@ -301,7 +301,7 @@ def make_handler(predictor):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", type=Path, help="Predict a file in Terminal instead of opening the browser")
-    parser.add_argument("--encoder", choices=["resnet18", "clip", "expanded", "expanded200", "finetuned", "streetclip", "fusion"], default="finetuned", help="Choose the project classifier or the evaluated project/StreetCLIP fusion")
+    parser.add_argument("--encoder", choices=["resnet18", "clip", "expanded", "expanded200", "finetuned", "streetclip", "fusion"], default="streetclip", help="Default: trained StreetCLIP head; choose finetuned or fusion for earlier models")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument('--companion', action='store_true', help='Enable token-protected local browser-companion inference')

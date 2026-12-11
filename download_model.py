@@ -40,7 +40,7 @@ def main():
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-    print('Ready: python predict.py --encoder finetuned')
+    print(f"Ready: python predict.py --encoder {manifest.get('default_encoder', 'finetuned')}")
 
 
 if __name__ == '__main__':

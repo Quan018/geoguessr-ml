@@ -6,7 +6,7 @@ This replaces fixed desktop coordinates with tab capture, live element bounds, a
 
 ## Install and pair
 
-1. Run `python predict.py --encoder finetuned --companion --no-open` from the project venv. Keep it running. The existing model and reserved test set are unchanged.
+1. Run `python predict.py --encoder streetclip --companion --no-open` from the project venv. Keep it running. StreetCLIP with the project-trained country head is the default; reserved test images remain unevaluated.
 2. In Search, open Settings → Extensions → Load an unpacked extension, and choose this `companion` folder. Chromium browsers can use their extension developer page → Load unpacked. Other browsers are unverified.
 3. Review the permissions. Single-view mode requests GeoGuessr/OpenGuessr hosts, the active-tab/scripting/storage APIs, and `http://127.0.0.1:8765/`. It has no cookies, history, all-sites, debugger, or remote-model permissions. It does not sign in or handle verification.
 4. Refresh the game once after enabling the extension. The map bridge must initialize before the guessing map is constructed.

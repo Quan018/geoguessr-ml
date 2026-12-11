@@ -1,0 +1,64 @@
+{
+  "countries": 96,
+  "training_images": 14247,
+  "validation_images": 1098,
+  "best_epoch": 18,
+  "model_sha256": "36b4b42e19138a40422996a894d28b1e1050652b0059cb10167b4666473a4d47",
+  "split_sha256": "5efde867fe89c75d24ee0669f20998b3c8900e1fafcec9566c6f7139dfcece54",
+  "original_metrics": {
+    "top1": 0.5938069224357605,
+    "top3": 0.8023679256439209,
+    "macro_recall": 0.5946265854387379
+  },
+  "fusion_metrics": {
+    "top1": 0.68123859167099,
+    "top3": 0.874316930770874,
+    "macro_recall": 0.6766620234322173
+  },
+  "streetclip_head_metrics": {
+    "top1": 0.7841529846191406,
+    "top3": 0.9417122006416321,
+    "macro_recall": 0.7708560490888793
+  },
+  "against_original": {
+    "both_members_correct": 591,
+    "reference_only_correct": 61,
+    "candidate_only_correct": 270,
+    "both_members_wrong": 176,
+    "ensemble_gains_over_reference": 270,
+    "ensemble_losses_against_reference": 61,
+    "top1_change": 0.19034607708454132,
+    "paired_bootstrap_95_percent_interval": [
+      0.1593806892633438,
+      0.21948997676372528
+    ],
+    "interval_note": "Conditional on this reused validation sample; not an independent test or geographic-cluster confidence interval."
+  },
+  "against_fusion": {
+    "both_members_correct": 686,
+    "reference_only_correct": 62,
+    "candidate_only_correct": 175,
+    "both_members_wrong": 175,
+    "ensemble_gains_over_reference": 175,
+    "ensemble_losses_against_reference": 62,
+    "top1_change": 0.10291439294815063,
+    "paired_bootstrap_95_percent_interval": [
+      0.0765027329325676,
+      0.13023678958415985
+    ],
+    "interval_note": "Conditional on this reused validation sample; not an independent test or geographic-cluster confidence interval."
+  },
+  "encoder_revision": "e3561ba2ad9bf14c9efd6b0092607b8497efbfea",
+  "test_photographs_evaluated": false,
+  "note": "Development validation reused for selection; upstream pretraining overlap is unknown.",
+  "runtime_verification": {
+    "model_id": "36b4b42e19138a40422996a894d28b1e1050652b0059cb10167b4666473a4d47",
+    "validation_images_checked": 32,
+    "max_probability_error": 1.9073486328125e-06,
+    "device": "mps",
+    "median_inference_seconds": 0.17961083352565765,
+    "p95_inference_seconds": 0.18717540800571442,
+    "timing_note": "Single-image inference; excludes capture and network overhead.",
+    "test_photographs_evaluated": false
+  }
+}

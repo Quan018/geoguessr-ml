@@ -15,10 +15,10 @@ GeoGuessr login works in Search, but private-group gameplay has not been rehears
 From the project directory with the virtual environment active:
 
 ```sh
-python predict.py --encoder fusion --companion --no-open
+python predict.py --encoder streetclip --companion --no-open
 ```
 
-The prepared local showcase uses fixed equal fusion of the project classifier and published StreetCLIP. The original project-only fallback is `--encoder finetuned`; the public model downloader installs that original checkpoint only.
+The default is now frozen StreetCLIP with a new project-trained country head. `--encoder finetuned` restores the original CLIP model; `--encoder fusion` retains the earlier combination when its comparison artifacts are present. The public downloader installs both released classifiers.
 
 Keep Rex running. The model stays on the Mac and uses MPS when available. Copy the private pairing token into the companion popup and press Enter. Open the game controls from the extension toolbar. Installation and pairing steps are in [the companion guide](companion/README.md).
 
@@ -35,7 +35,7 @@ Window movement does not change tab capture coordinates. The controller recalcul
 
 ## What the results mean
 
-The local fusion has 68.1% first-guess development validation accuracy and 87.4% top-three accuracy across 96 countries/territories. The original project classifier has 59.4% and 80.2%. These are development results, not a live-game guarantee. Unknown overlap with published StreetCLIP pretraining imagery limits their interpretation; reserved test photographs remain unused. See [the comparison](docs/streetclip-comparison.md).
+The selected StreetCLIP country head has 78.4% first-guess development validation accuracy and 94.2% top-three accuracy across 96 countries/territories. The earlier fusion reached 68.1% and 87.4%. The original project classifier has 59.4% and 80.2%. These are development results, not a live-game guarantee. Unknown overlap with published StreetCLIP pretraining imagery limits their interpretation; reserved test photographs remain unused. See [the comparison](docs/streetclip-comparison.md).
 
 A correct country can still produce a large distance error: the pin is a country medoid, not a learned scene location. Softmax outputs are not calibrated confidence scores. Opt-in four-view capture and score aggregation are implemented and rehearsed in Search/OpenGuessr. Use **Compare camera views** first, inspect its thumbnails, and then enable four-view play if desired. This requires the optional Google.com camera permission; the single-view model remains the default. A [20-round live pilot](docs/live-camera-pilot.md) had 16 verified country labels: first-view accuracy was 7/16 and four-view accuracy was 8/16, with lower four-view top-three accuracy. This small, partially labeled pilot does not establish an accuracy improvement.
 
@@ -50,7 +50,7 @@ The companion retries near-black and dark blue loading frames before prediction,
 If automation stops, the upload interface remains available:
 
 ```sh
-python predict.py --encoder finetuned
+python predict.py --encoder streetclip
 ```
 
 `desktop_capture.py`, `desktop_play.py`, and the managed-browser `play_game.py` are earlier prototypes. The desktop path depends on calibration; the managed-browser path encountered human-verification problems. They are retained for reference, and are not the preferred demo workflow. Do not bypass verification or transfer browser sessions to make them work.

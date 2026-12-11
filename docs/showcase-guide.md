@@ -2,7 +2,7 @@
 
 ## Thirty-second introduction
 
-“I built a model that predicts which country a street scene is in. It uses a pretrained CLIP image encoder, which I adapted with a country classifier and partial fine-tuning. It supports 96 countries and territories. The browser companion captures the street image, gets the prediction from the model running locally, and places and submits its guess. The latest version combines that classifier with the published StreetCLIP geolocation model. On the development validation set, the combination gets the country right about 68% of the time, or about 87% in its top three. These are development results; upstream pretraining overlap is unknown.”
+“I built a system that predicts a street scene’s country and plays guessing rounds automatically. I started with ResNet and CLIP, then trained a country classifier on StreetCLIP’s pretrained image features. It supports 96 countries and territories and runs locally on my Mac. On the development validation set, the latest model gets the country right about 78% of the time, or 94% in its top three. These are development results, and overlap with the pretrained model’s original imagery is unknown.”
 
 ## Visitor flow
 
@@ -28,7 +28,7 @@ Single-view is the default. Four-view mode is an interesting demonstration of ga
 
 **Did you train the entire model from scratch?**
 
-No. CLIP supplies pretrained visual features. The country classifier was trained for this task, then the last vision block, final normalization, and projection were adapted with small updates. Earlier vision layers stay frozen. The latest showcase combines that project model with the published StreetCLIP specialist using fixed equal weights. The specialist itself was not trained by this project.
+No. The latest model keeps the published StreetCLIP image encoder frozen and trains a new 96-country classifier on its 768-dimensional image features. Earlier experiments trained a CLIP head, partially fine-tuned CLIP, and combined two complete models. Those remain documented baselines.
 
 **What data did you use?**
 
@@ -48,13 +48,13 @@ The model predicts a country. A representative training location supplies the ma
 
 **What improved, and what did not?**
 
-Frozen CLIP reached 58.7% first-guess validation accuracy across 96 labels. Small-update partial fine-tuning reached 59.4%. Crop augmentation improved average country recall to 60.5% but reduced overall accuracy to 58.6%. Combining the project classifier with published StreetCLIP then reached 68.1% first guess and 87.4% top three. The members make different errors; averaging their country distributions corrected more mistakes than it introduced. These are development results, not independent test results. StreetCLIP pretraining imagery is unreleased, so upstream validation overlap is unknown.
+Frozen CLIP reached 58.7% first-guess validation accuracy across 96 labels. Small-update partial fine-tuning reached 59.4%. Crop augmentation improved average country recall to 60.5% but reduced overall accuracy to 58.6%. Combining the project classifier with published StreetCLIP then reached 68.1% first guess and 87.4% top three. Training a new country head on frozen StreetCLIP features then reached 78.4% first guess and 94.2% top three, exceeding the earlier combination. The data split and number of country choices stayed fixed. These are development results, not independent test results. StreetCLIP pretraining imagery is unreleased, so upstream validation overlap is unknown.
 
 ## Recovery
 
 - Blank or unusual input: inspect **Captured street views**. The dark-frame guard retries up to five captures and stops if they remain blank. Wait for the scene to load, then retry once.
 - Layout or round changed: press **Stop**, let the layout settle, and start a fresh attempt.
-- Local model unavailable: return to Rex. From the project venv run `python predict.py --encoder fusion --companion --no-open`. Keep that process running. Use `--encoder finetuned` to restore the original project-only model.
+- Local model unavailable: return to Rex. From the project venv run `python predict.py --encoder streetclip --companion --no-open`. Keep that process running. Use `--encoder finetuned` to restore the original project-only model.
 - Companion unavailable: use the manual image-upload interface at `http://127.0.0.1:8765`. Pairing tokens are private; do not show the terminal token in a public screen share.
 - Shared game unavailable: use the single-laptop country challenge above.
 
