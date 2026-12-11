@@ -1,6 +1,6 @@
 (() => {
   try {
-    if (globalThis.__geoMlController?.version === "0.3.3") return;
+    if (globalThis.__geoMlController?.version === "0.3.6") return;
     globalThis.__geoMlController?.stop();
     document.getElementById("geo-ml-companion")?.remove();
     const host = document.createElement("div");
@@ -98,13 +98,17 @@
       });
     }
     const guess = (enabled) =>
-      control(["guess", "make a guess", "submit guess"], enabled);
+      control([
+        "guess", "make a guess", "submit guess",
+        ...(enabled === false ? ["place your pin on the map"] : []),
+      ], enabled);
     const next = () =>
-      control(["next", "next round", "play next", "play again", "continue"]);
+      control(["next", "next round", "start next round", "play next", "play again", "continue"]);
     function finishedGame() {
       return !!(
-        control(["play again"]) &&
-        control(["leave", "back to lobby", "return to lobby"])
+        (control(["play again"]) &&
+          control(["leave", "back to lobby", "return to lobby"])) ||
+        (control(["game summary"]) && control(["continue"]))
       );
     }
     function finishGame(completed) {
@@ -425,7 +429,7 @@
       show: () => {
         host.hidden = false;
       },
-      version: "0.3.3",
+      version: "0.3.6",
     };
   } catch (error) {
     globalThis.__geoMlStartupError = error.message;

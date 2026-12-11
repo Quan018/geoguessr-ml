@@ -8,7 +8,7 @@ Use the [browser companion](companion/README.md) in Search with OpenGuessr. A li
 
 The December 10 laptop-display rehearsal also completed a four-view submission and five automatic single-view practice rounds after a loading-frame guard update. Captured street crops were 1701 × 1266 pixels, with no calibration. Both optional checkboxes were reset to off and the controller was stopped afterward. This verifies that configuration; it is not a new accuracy benchmark.
 
-GeoGuessr login works in Search, but private-group gameplay has not been rehearsed. The current account's hosting screen requires Pro; a Pro host can invite other players. OpenGuessr is the current rehearsal platform. Other browsers remain unverified.
+A December 11 rehearsal also used a paid Basic account to host GeoGuessr’s private-party Live Challenge (World, No Move) in Search, with a human player on a phone. Single-view capture, country-anchor placement, submission, and host-controlled continuation worked. See the [observed scope and failures](docs/companion-rehearsal.md#geoguessr-live-challenge--december-11-2026). Other GeoGuessr modes, GeoGuessr camera rotation, and other browsers remain unverified.
 
 ## Start the model
 
@@ -27,7 +27,7 @@ Keep Rex running. The model stays on the Mac and uses MPS when available. Copy t
 1. Open a private/practice street round. Keep the game tab active and foregrounded.
 2. Choose **Predict** to check inference without placing a pin.
 3. Choose **Play one round** to capture, predict, place the country anchor, and submit. Inspect the game's result screen.
-4. For repeated play, choose **Start five rounds**. Leave **Advance singleplayer practice rounds** unchecked in a shared game: the controller waits for the host/game to advance. A three-round OpenGuessr shared-room rehearsal verified this waiting behavior; GeoGuessr shared rounds remain unverified.
+4. For repeated play, choose **Start five rounds**. Leave **Advance singleplayer practice rounds** unchecked in a shared game: the controller waits for the host/game to advance. OpenGuessr and GeoGuessr Live Challenge rehearsals verified this waiting behavior.
 5. **Tools and settings** contains camera comparison, four-view play, practice advancement, and log export. For singleplayer practice only, enable **Advance singleplayer practice rounds** to advance result screens automatically.
 6. Choose **Stop** before changing tabs, windows, or modes. Export the run log after a rehearsal.
 

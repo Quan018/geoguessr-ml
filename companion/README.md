@@ -2,7 +2,7 @@
 
 This replaces fixed desktop coordinates with tab capture, live element bounds, and the guessing map's public click API. Moving the browser window or changing display resolution does not require desktop calibration. Captures are checked against the current viewport; a layout or round change during inference stops placement.
 
-**Live rehearsal:** Search/OpenGuessr completed eight single-view submissions and six four-view submissions, including a five-round automatic practice run in each mode. A live Stop check interrupted camera capture without a subsequent prediction or map action. See [rehearsal evidence](../docs/companion-rehearsal.md). A three-round, two-seat OpenGuessr rehearsal also verified host-controlled shared transitions. GeoGuessr private-group controls and other browsers remain unverified. The three opt-in headless integration fixtures were skipped because test Chromium could not launch from the restricted development shell.
+**Live rehearsal:** Search/OpenGuessr completed eight single-view submissions and six four-view submissions, including a five-round automatic practice run in each mode. A live Stop check interrupted camera capture without a subsequent prediction or map action. See [rehearsal evidence](../docs/companion-rehearsal.md). A three-round, two-seat OpenGuessr rehearsal also verified host-controlled shared transitions. GeoGuessr Live Challenge single-view submission and host-controlled continuation were also rehearsed in Search with a human phone player on December 11. Other GeoGuessr modes, camera rotation, and other browsers remain unverified. The three opt-in headless integration fixtures were skipped because test Chromium could not launch from the restricted development shell.
 
 ## Install and pair
 
@@ -45,7 +45,7 @@ The map bridge runs only in the top game frame. It observes public Google Maps `
 
 The bridge changes map constructor references while retaining their prototypes and static inheritance. This needs live compatibility testing; games can alter their initialization or UI. Unrecognized or ambiguous maps stop the controller. Disable the extension and refresh to remove the hooks. No hidden-state fallback is implemented.
 
-The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Four-view play is opt-in and has been rehearsed in Search/OpenGuessr. OpenGuessr shared rounds have been rehearsed. GeoGuessr group-game and camera compatibility still require a live rehearsal.
+The model predicts one of 96 countries/territories. Its coordinate choice is still a training-location country medoid, not scene-specific localization. It may pick the correct country and still have a large distance error. Four-view play is opt-in and has been rehearsed in Search/OpenGuessr. OpenGuessr shared rounds have been rehearsed. GeoGuessr Live Challenge single-view play was rehearsed; its camera rotation and other modes remain unverified.
 
 ## Checks
 

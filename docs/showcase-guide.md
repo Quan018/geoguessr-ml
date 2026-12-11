@@ -12,7 +12,7 @@
 4. Compare the revealed country with both predictions. Explain that country recognition and map distance are different measurements.
 5. Press the game's Continue control for another visitor. Use **Stop** before changing tabs or modes.
 
-The single-laptop country challenge is the fallback. For head-to-head play, OpenGuessr’s Multiplayer → Host flow was rehearsed with two independent browser seats over three shared rounds. The AI submitted and waited for host advancement. Both real laptops must join the same room at the showcase. GeoGuessr private-group play remains unverified. Avoid comparing scores from unrelated random rounds.
+The single-laptop country challenge is the fallback. For head-to-head play, OpenGuessr’s Multiplayer → Host flow was rehearsed with two independent browser seats over three shared rounds. The AI submitted and waited for host advancement. Both real laptops must join the same room at the showcase. A later GeoGuessr Live Challenge rehearsal in Search used a paid Basic host and a human phone player, confirming single-view submission and host-controlled continuation. Other GeoGuessr modes and camera rotation remain unverified. Avoid comparing scores from unrelated random rounds.
 
 ## Controls
 

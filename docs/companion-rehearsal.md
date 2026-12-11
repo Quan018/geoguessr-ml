@@ -23,7 +23,7 @@ Checkpoint identifier: `d9b10c2e601115f7ef6853a083c4583650ccc7f355f5dda90f9853cf
 
 ## Still unverified
 
-- GeoGuessr private-group controls and transitions. The later OpenGuessr shared-room check is recorded below.
+- Other GeoGuessr modes and camera rotation. The later Live Challenge single-view check is recorded below.
 - Other browsers and arbitrary display configurations. The specific laptop-display check is recorded below.
 - End-to-end live Stop during a slow model inference; live Stop during camera capture was subsequently verified, and the inference cancellation race is covered by unit checks.
 
@@ -101,3 +101,19 @@ The same runtime matched cached fixed-fusion probabilities on all 32 checked val
 The frozen StreetCLIP encoder with the newly trained country head passed its 32-image runtime check and was started explicitly with `--encoder streetclip`. Three fresh single-view OpenGuessr practice attempts recorded checkpoint ID `36b4b42e19138a40422996a894d28b1e1050652b0059cb10167b4666473a4d47`. Each completed capture, prediction, country-anchor placement, Guess, and a result transition. Predictions were Germany (99.8%), South Africa (91.4%), and Italy (80.3%). Those are predictions, not verified actual-country labels; this rehearsal is not an accuracy benchmark.
 
 The game initially displayed “Error loading locations.” One page reload restored the menu and World practice loaded normally. This illustrates the game-service dependency despite local inference. Four-view and practice advancement remained off; the controller was stopped after exporting the log. The local inference service remains running with the trained head.
+
+## GeoGuessr Live Challenge — December 11, 2026
+
+A paid Basic club account successfully hosted a private party and a World / No Move Live Challenge in Search. A human visitor joined from a phone. The local StreetCLIP country head was unchanged (checkpoint `36b4b42e19138a40422996a894d28b1e1050652b0059cb10167b4666473a4d47`). Single-view capture and host-controlled advancement were used.
+
+The first round expired during adapter setup and supplied no AI submission; it is an integration failure, not a model-accuracy observation. GeoGuessr initially labels its disabled guessing button **PLACE YOUR PIN ON THE MAP**. The companion now recognizes that prompt for capture, but still requires an enabled **Guess** control after placement before submitting. It also recognizes **START NEXT ROUND** so a result screen cannot be mistaken for a fresh street round. Companion version 0.3.6 includes these changes, with regression coverage.
+
+Round 2 completed capture, prediction, map placement, and submission. The game awarded 1,017 points. The model predicted New Zealand; the public result map showed the actual location in Australia, so this was a country error. Round 3 was submitted for 4,970 points. A bounded run waited for the phone player and continued into round 4 after the host advanced the result screen. These observations confirm this specific integration, not a measured live accuracy rate. Predictions are locked before guessing-map input; no hidden answer data is used.
+
+Rounds 3–5 ran without another Play click: the host advanced each result screen while practice advancement remained off. Their local export contains **three locked predictions, three map requests, three submission clicks, and three observed transitions**. The three crops were **2116 × 949 pixels**, accepted on the first capture attempt. Round 2 was observed separately before the extension reload and is not duplicated in that export. In total, **four automatic submissions** were accepted in this five-round game.
+
+The AI seat finished with **11,408 points**, versus **5,004** for the human phone seat. Per-round AI scores were 0 (setup timeout), 1,017, 4,970, 2,582, and 2,839. This one game is an integration rehearsal, not an accuracy benchmark; no full set of verified country labels was recorded. The final podium showed the AI seat first.
+
+The original controller kept waiting on GeoGuessr’s final podium, which exposes **GAME SUMMARY** and **CONTINUE** rather than OpenGuessr’s Play again / Leave pair. The controller was manually stopped there. Version 0.3.6 now recognizes the two GeoGuessr podium controls together and stops without clicking Continue. Regression checks cover both arriving at a podium after submission and starting there, including the case where practice advancement was enabled. Continue alone does not count as a final podium. All **31 JavaScript tests passed**. The updated extension was reloaded and its installed version verified; refreshing returned the ended party to its lobby, so the new finish branch was not rechecked on a live podium after that reload.
+
+GeoGuessr camera rotation, other game modes, and other browsers are not established by this single-view check. Raw logs and screenshots remain local; party codes and account data are excluded from the public report. Trained weights and reserved test photographs were unchanged.
